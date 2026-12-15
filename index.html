@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Pavimento</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#120c1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Multilingual (English, Spanish, French, German, Italian, Portuguese) chiptune street skate game with five goals per stage, baguettes to collect over gaps and S-K-A-T-E letters. Juego de skate 2D street en pixel art para móvil, con un tour por Francia: París en el Palais de Tokyo, el bowl de Marsella, la Promenade de Niza, un château con jardín a la francesa y el metro de París, jugable con pantalla táctil, teclado o mando Bluetooth. El skater avanza solo por cinco etapas de velocidad creciente, saltando conos con ollie, haciendo grinds con equilibrio en barandas y bancos, manuals, flips dobles y triples, grabs y giros frontside y backside desde rampas pequeñas y grandes. Estilo Tony Hawk en 2D, tipo endless runner arcade de skate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff4e0;--pan:#1d1433;--acc:#ffe066;--hot:#ff7b54}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#120c1f;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:11px/1.7 "Press Start 2P",monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;color:#1d1433;background:var(--hot);border:3px solid #0b0716;box-shadow:0 4px 0 #0b0716;padding:12px 14px;min-height:44px;cursor:pointer;border-radius:0}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0b0716}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#cv{width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))*16/9));aspect-ratio:16/9;display:block;background:#000}
+@media (orientation:portrait){#stage{align-items:flex-start;padding-top:calc(env(safe-area-inset-top) + 9vh)}}
+#bT{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 64px);padding:6px 10px;min-height:40px;opacity:.85;background:#b9a7e8}
+#bT.off{opacity:.45}
+#bP{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);padding:6px 10px;min-height:40px;opacity:.85;background:var(--acc)}
+</style>
+<div id="stage"><canvas id="cv" width="480" height="270"></canvas></div>
+<button id="bP" class="hide" aria-label="Pause">II</button>
+<button id="bT" class="hide" aria-label="Touch buttons"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1" width="20" height="12" rx="6" fill="none" stroke="#1d1433" stroke-width="2"/><rect x="5" y="6" width="5" height="2" fill="#1d1433"/><rect x="6.5" y="4.5" width="2" height="5" fill="#1d1433"/><circle cx="15" cy="5.5" r="1.3" fill="#1d1433"/><circle cx="17" cy="8.5" r="1.3" fill="#1d1433"/></svg></button>
+
+<style>
+#tc{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);pointer-events:none}
+#tc>div{display:grid;gap:10px;justify-items:center}
+#tc button{pointer-events:auto;opacity:.6;touch-action:none;font-size:9px;line-height:1.4;padding:0}
+#tc .sh{width:76px;height:40px;border-radius:10px 10px 4px 4px;background:#b9a7e8}
+#joy{pointer-events:auto;touch-action:none;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);position:relative}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,224,102,.8);border:3px solid #0b0716}
+#dia{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);grid-template-areas:". y ." "x . b" ". a ."}
+#dia button{width:56px;height:56px;border-radius:50%}
+#dia [data-a=A]{grid-area:a;background:#7bd389}#dia [data-a=B]{grid-area:b;background:#ff5d5d}
+#dia [data-a=X]{grid-area:x;background:#4ea8ff}#dia [data-a=Y]{grid-area:y;background:var(--acc)}
+#tc button.on{opacity:1;transform:translateY(3px);box-shadow:0 1px 0 #0b0716}
+</style>
+<div id="tc" class="hide">
+  <div><button class="sh" data-a="LB">LB<br>BS</button><div id="joy"><div id="knob"></div></div></div>
+  <div><button class="sh" data-a="RB">RB<br>FS</button>
+    <div id="dia"><button data-a="Y">Y<br>GRIND</button><button data-a="X">X<br>FLIP</button><button data-a="B">B<br>GRAB</button><button data-a="A">A<br>OLLIE</button></div>
+  </div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(18,12,31,.55);padding:16px;overflow:auto}
+.panel{background:var(--pan);border:4px solid var(--acc);box-shadow:8px 8px 0 #0b0716;padding:18px;width:min(440px,100%);display:grid;gap:12px;max-height:100%;overflow:auto}
+.panel h1{margin:0;font-size:clamp(24px,7vw,34px);line-height:1.05;color:var(--acc);text-shadow:3px 3px 0 #ff4fa3}
+.panel h2{margin:0;font-size:18px;line-height:1.2;color:var(--acc)}
+.panel p{margin:0;font-size:10px;opacity:.85}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+#stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#stages button{padding:6px 0;background:#2ec4b6;line-height:1.5}
+.med{width:72px;height:72px;margin:0 auto;border-radius:50%;border:4px solid #0b0716;box-shadow:inset -6px -6px 0 rgba(0,0,0,.2),0 4px 0 #0b0716}
+#stages button{text-align:center}
+#sG{min-height:150px;align-content:start}
+#chList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#chList button{text-align:center;font-size:9px;line-height:1.4;background:#b9a7e8;padding:10px 6px}
+#chList button.on{background:#7bd389}
+#chList small{display:block;font-size:7px;opacity:.85;margin-top:3px}
+#stages small{font-size:8px;display:block;opacity:.85}
+.ok{color:#7bd389!important}.no{color:#ff6b6b!important}
+#stages button:disabled{background:#3b2d5c;color:#7a6a9c;cursor:default}
+.pri{background:var(--acc)}
+table{border-collapse:collapse;font-size:9px;width:100%}
+td,th{padding:6px 4px;border-bottom:2px solid #33245a;text-align:left;vertical-align:top}
+th{color:var(--acc)}
+.st{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:10px}
+.st b{color:var(--acc);font-weight:400;text-align:right;overflow-wrap:anywhere}
+.st{grid-template-columns:minmax(0,1fr) minmax(0,auto)!important}
+</style>
+<div id="menu" class="ov">
+  <div class="panel">
+    <h1>PAVIMENTO</h1>
+    <p id="mSub"></p>
+    <button id="bPlay" class="pri"></button>
+    <div class="row"><button id="bFree"></button><button id="bTut"></button></div>
+    <div class="row"><button id="bHelp"></button><button id="bOpt"></button></div>
+    <p id="padSt"></p>
+    <p id="rec"></p>
+  </div>
+</div>
+
+<div id="opt" class="ov hide">
+  <div class="panel">
+    <h2 id="oT"></h2>
+    <button id="bLang"></button>
+    <button id="bInp"></button>
+    <button id="bSnd"></button>
+    <div class="row"><button id="bPad"></button><button id="bFs"></button></div>
+    <button id="bCheat"></button>
+    <button class="pri" id="bOptBack"></button>
+  </div>
+</div>
+
+<div id="cheat" class="ov hide">
+  <div class="panel">
+    <h2 id="chT"></h2>
+    <p id="chI"></p>
+    <div id="chList"></div>
+    <p id="chMsg" style="color:#7bd389"></p>
+    <button class="pri" id="bChBack"></button>
+  </div>
+</div>
+
+<div id="sel" class="ov hide">
+  <div class="panel">
+    <h2 id="sT"></h2>
+    <p id="sStars" style="font-size:13px;color:var(--acc)"></p>
+    <div id="stages"></div>
+    <div class="st" id="sG"></div>
+    <button class="pri" id="bSelBack"></button>
+  </div>
+</div>
+
+<div id="help" class="ov hide">
+  <div class="panel">
+    <h2 id="hT"></h2>
+    <p id="hStick"></p>
+    <table id="hTab"></table>
+    <p id="hN0"></p><p id="hN1"></p><p id="hKb"></p>
+    <button class="pri" id="bBack"></button>
+  </div>
+</div>
+
+<div id="padt" class="ov hide">
+  <div class="panel">
+    <h2 id="pdT"></h2>
+    <p id="pdI"></p>
+    <div class="st" id="pdS"></div>
+    <p id="pdTip"></p>
+    <p id="calT" style="font-size:13px;color:var(--acc)"></p>
+    <button id="bSkip" class="hide"></button>
+    <div class="row"><button id="bCal"></button><button id="bCalR"></button></div>
+    <button class="pri" id="bPadBack"></button>
+  </div>
+</div>
+<div id="pause" class="ov hide">
+  <div class="panel">
+    <h2 id="paT"></h2>
+    <p id="pGT" style="color:var(--acc)"></p>
+    <div class="st" id="pG"></div>
+    <button class="pri" id="bRes"></button>
+    <button id="bRst"></button>
+    <button id="bSnd2"></button>
+    <button id="bQuit"></button>
+  </div>
+</div>
+
+<div id="res" class="ov hide">
+  <div class="panel">
+    <h2 id="rT"></h2>
+    <div id="rMed" class="med hide"></div>
+    <div class="st" id="rS"></div>
+    <p id="rGT" style="color:var(--acc)"></p>
+    <div class="st" id="rG"></div>
+    <button class="pri" id="bNext"></button>
+    <button id="bMenu2"></button>
+  </div>
+</div>
+
+<script>
+{
+const W=480,H=270,GY=236,PX=120,G=1150,OLLIE=385;
+const cv=document.getElementById('cv'),c=cv.getContext('2d');
+c.imageSmoothingEnabled=false;
+let S=2;const rd=v=>Math.round(v*S)/S;
+function fitCv(){const dpr=window.devicePixelRatio||1,w=cv.clientWidth||480,ns=Math.max(1,Math.min(4,Math.round(w*dpr/480)));if(ns!==S||cv.width!==480*ns){S=ns;cv.width=480*S;cv.height=270*S}}
+addEventListener('resize',fitCv);setTimeout(fitCv,0);
+const $=id=>document.getElementById(id);
+const rnd=Math.random,_=null,h='-',D2R=Math.PI/180;
+const h1=(i,s)=>{const v=Math.sin(i*127.1+s*311.7)*43758.5453;return v-Math.floor(v)};
+const LS={get(k,d){try{const v=localStorage.getItem('pav_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pav_'+k,JSON.stringify(v))}catch(e){}}};
+const I18N={
+en:{name:'English',dropped:'dropped',endRun:'END RUN',timeUp:'TIME UP!',pressCont:'Press A / tap to continue',judges:'Judges',cheatsT:'Cheats',cheatsI:'Tap to toggle. Opposites switch each other off.',on:'ON',off:'OFF',got:'Everything unlocked!',cd:{getall:'All stars and the gold medal',big:'Giant head',moon:'Moon gravity: huge jumps',slow:'Everything in slow motion',never:'You never bail',bal:'Perfect balance on grinds and manuals',spec:'Special always on (x2 points)',turbo:'Super speed',tiny:'Tiny skater',bag:'Your board is a baguette',mime:'All obstacles are mimes',disco:'Disco colours'},restart:'Restart',newStage:'New stage unlocked',pressHint:'controller paired? press any of its buttons',career:'Career',free:'Free skate',tutB:'Tutorial',opt:'Options',inp:'Input: ',inpM:{auto:'Auto',touch:'Touch',pad:'Controller',kb:'Keyboard'},freeT:'FREE SKATE',tutT:'TUTORIAL',freeInfo:'∞ no time limit',tutL:['Press {A} to ollie.','Hold {A} until the bar turns white, then release: Big Ollie.','Jump and press {X} in the air: Kickflip.','In the air hold {B} to grab. Let go before landing.','In the air press {RB} to spin 180.','Jump over a rail and press {Y} to grind. Balance with {U} {D}.','On the ground move the stick {U} then {D}: Manual.','Link 3 tricks before landing: that is a combo!'],tutDone:'Tutorial complete! Now go skate.',sub:'Street skate · Tour de France + Olympic final',selT:'Choose stage',starsT:'Stars',need:n=>'Need ★'+n,run:n=>'RUN '+n+'/3',rule:'3 runs of 30 s · best 2 add up',medals:['Gold','Silver','Bronze'],noMedal:'No medal',final:'Final (best 2 of 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Stage select',standings:'Standings',you:'YOU',play:'Play',choose:'Choose stage',dur:'Stages ',snd:o=>'Sound '+(o?'on':'off'),controls:'Controls',fs:'Fullscreen',testPad:'Test controller',noPad:'No controller · touch or keyboard',padP:'Controller: ',rec:'Tour record: ',lang:'Language: English',back:'Back',pauseT:'Pause',resume:'Resume',quit:'Quit to menu',menu:'Menu',STAGE:'STAGE',bail:'BAIL!',goal:'GOAL!',fail:'BAIL ✗',cleared:n=>n+' cleared',tourEnd:'Tour de France complete',again:'Play again',next:(n,m)=>'Stage '+n+' · '+m+' →',goalsT:'Goals',
+ r:['Stage points','Best combo','Cassettes','Bails','Total','Record'],g:['3 baguettes','S-K-A-T-E letters','Under 3 bails','High score','Pro score'],
+ pd:{t:'Test controller',i:'Turn the controller on, pair it via Bluetooth and press A a few times on this screen.',rows:['Gamepad API','Allowed here','Event','Controller','Last button','Last key'],yes:'yes',no:'NO',none:'none',tips:['The app blocks the controller in this view. Open the game file in Chrome.','Controller detected. If buttons are wrong, use Set up buttons.','Your controller acts as a keyboard: use Set up buttons.','Nothing detected yet. Press buttons or change the controller mode.'],backSys:'back (system)'},
+ cal:{press:b=>'Press '+b,names:{A:'the OLLIE button (A)',B:'the GRAB button (B). If B exits the game, use another one (LT, RT, Select…) or tap Skip',X:'the FLIP button (X)',Y:'the GRIND button (Y)',LB:'the BACKSIDE SPIN button (LB)',RB:'the FRONTSIDE SPIN button (RB)'},done:'Done! Buttons saved.',skip:'Skip this button',set:'Set up buttons',reset:'Reset setup',cleared:'Setup cleared: standard layout in use.'},
+ help:{t:'Controls',stick:'Left stick (or D-pad): forward pushes and you jump farther, back brakes. Up and down keep your balance on grinds and manuals.',th:['Button','Alone','+ Up','+ Down'],rows:[['A (hold, release)','Tap: Ollie · hold until the bar fills: Big Ollie (higher, more points)'],['X','Kickflip · 2× double · 3× triple','Impossible','360 Flip'],['B or LT/RT (air, hold)','Indy','Nosegrab','Tailgrab'],['Y (over a rail)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Stick ↑ then ↓','Manual (on the ground or right before landing)'],['Stick ↓ then ↑','Nose manual'],['RB','Frontside 180 · press again: 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Without Y you ride past rails and ledges. Finish flips and spins and let go of the grab before landing. Gaps: jump them or you fall in.','5 goals per stage: 3 baguettes (hard to reach: Big Ollie over gaps, big ramps), the S-K-A-T-E letters, under 3 bails, High score and Pro score.'],kb:'Keyboard: arrows/WASD stick · Space ollie · C flip · V grind · B grab · X / N spin · Esc pause.'},
+ stN:['Paris','Marseille','Nice','Versailles','Métro','Olympics'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Gardens of the château','Line 1 · Châtelet','Final · Place de la Concorde']},
+es:{name:'Español',dropped:'descartada',endRun:'FIN DE LA RUN',timeUp:'¡TIEMPO!',pressCont:'Pulsa A o toca para continuar',judges:'Jueces',cheatsT:'Trucos',cheatsI:'Toca para activar. Los opuestos se desactivan entre sí.',on:'SÍ',off:'NO',got:'¡Todo desbloqueado!',cd:{getall:'Todas las estrellas y la medalla de oro',big:'Cabeza gigante',moon:'Gravedad lunar: saltos enormes',slow:'Todo en cámara lenta',never:'Nunca te caes',bal:'Equilibrio perfecto en grinds y manuals',spec:'Special siempre activo (puntos x2)',turbo:'Súper velocidad',tiny:'Skater diminuto',bag:'Tu tabla es una baguette',mime:'Todos los obstáculos son mimos',disco:'Colores disco'},restart:'Reiniciar etapa',newStage:'Nueva etapa desbloqueada',pressHint:'¿mando conectado? pulsa cualquier botón',career:'Carrera',free:'Free skate',tutB:'Tutorial',opt:'Opciones',inp:'Control: ',inpM:{auto:'Auto',touch:'Táctil',pad:'Mando',kb:'Teclado'},freeT:'FREE SKATE',tutT:'TUTORIAL',freeInfo:'∞ sin límite',tutL:['Pulsa {A} para hacer un ollie.','Mantén {A} hasta que la barra se ponga blanca y suelta: Big Ollie.','Salta y pulsa {X} en el aire: Kickflip.','En el aire mantén {B} para un grab. Suéltalo antes de aterrizar.','En el aire pulsa {RB} para girar 180.','Salta sobre una barra y pulsa {Y} para hacer grind. Equilibrio con {U} {D}.','En el suelo mueve el stick {U} y luego {D}: Manual.','Encadena 3 trucos antes de aterrizar: ¡eso es un combo!'],tutDone:'¡Tutorial completado! A patinar.',sub:'Skate street · tour de Francia + final olímpica',selT:'Elegir etapa',starsT:'Estrellas',need:n=>'Necesitas ★'+n,run:n=>'RUN '+n+'/3',rule:'3 runs de 30 s · se suman las 2 mejores',medals:['Oro','Plata','Bronce'],noMedal:'Sin medalla',final:'Final (2 mejores de 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Elegir etapa',standings:'Clasificación',you:'TÚ',play:'Jugar',choose:'Elegir etapa',dur:'Etapas ',snd:o=>'Sonido '+(o?'sí':'no'),controls:'Controles',fs:'Pantalla completa',testPad:'Probar mando',noPad:'Sin mando · táctil o teclado',padP:'Mando: ',rec:'Récord del tour: ',lang:'Idioma: Español',back:'Volver',pauseT:'Pausa',resume:'Seguir',quit:'Salir al menú',menu:'Menú',STAGE:'ETAPA',bail:'¡CAÍDA!',goal:'¡OBJETIVO!',fail:'CAÍDA ✗',cleared:n=>n+' superada',tourEnd:'Fin del tour de Francia',again:'Jugar de nuevo',next:(n,m)=>'Etapa '+n+' · '+m+' →',goalsT:'Objetivos',
+ r:['Puntos etapa','Mejor combo','Cassettes','Caídas','Total','Récord'],g:['3 baguettes','Letras S-K-A-T-E','Menos de 3 caídas','High score','Pro score'],
+ pd:{t:'Probar mando',i:'Enciende el mando, conéctalo por Bluetooth y pulsa varias veces A con esta pantalla abierta.',rows:['API de mando','Permitido aquí','Evento','Mando','Último botón','Última tecla'],yes:'sí',no:'NO',none:'ninguno',tips:['La app no deja usar el mando en esta vista. Abre el archivo del juego en Chrome.','Mando detectado. Si los botones no coinciden, usa Configurar botones.','Tu mando funciona como teclado: usa Configurar botones.','Aún no se detecta nada. Pulsa botones o cambia el modo del mando.'],backSys:'atrás (sistema)'},
+ cal:{press:b=>'Pulsa '+b,names:{A:'el botón para OLLIE (A)',B:'el botón para GRAB (B). Si B te saca del juego, usa otro (LT, RT, Select…) o toca Saltar',X:'el botón para FLIP (X)',Y:'el botón para GRIND (Y)',LB:'el botón para GIRO BACKSIDE (LB)',RB:'el botón para GIRO FRONTSIDE (RB)'},done:'¡Listo! Botones guardados.',skip:'Saltar este botón',set:'Configurar botones',reset:'Borrar config.',cleared:'Configuración borrada: se usa la estándar.'},
+ help:{t:'Controles',stick:'Stick izquierdo (o cruceta): adelante empuja y saltas más lejos, atrás frena. Arriba y abajo mantienen el equilibrio en grinds y manuals.',th:['Botón','Solo','+ Arriba','+ Abajo'],rows:[['A (mantener, soltar)','Toque: Ollie · mantén hasta llenar la barra: Big Ollie (más alto, más puntos)'],['X','Kickflip · 2× doble · 3× triple','Impossible','360 Flip'],['B o LT/RT (aire, mantener)','Indy','Nosegrab','Tailgrab'],['Y (sobre barra)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Stick ↑ luego ↓','Manual (en el suelo o justo antes de aterrizar)'],['Stick ↓ luego ↑','Nose manual'],['RB','Frontside 180 · pulsa más: 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Sin Y pasas por delante de barras y bancos. Termina flips y giros y suelta el grab antes de aterrizar. Gaps: sáltalos o te caes dentro.','5 objetivos por etapa: 3 baguettes (difíciles: Big Ollie sobre los gaps, rampas grandes), las letras S-K-A-T-E, menos de 3 caídas, High score y Pro score.'],kb:'Teclado: flechas/WASD stick · Espacio ollie · C flip · V grind · B grab · X / N spin · Esc pausa.'},
+ stN:['París','Marsella','Niza','Versalles','Métro','Olímpicos'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Jardines del palacio','Línea 1 · Châtelet','Final · Place de la Concorde']},
+fr:{name:'Français',dropped:'écartée',endRun:'FIN DU RUN',timeUp:'TEMPS ÉCOULÉ !',pressCont:'Appuie sur A ou touche pour continuer',judges:'Juges',cheatsT:'Codes de triche',cheatsI:'Touche pour activer. Les opposés se désactivent entre eux.',on:'OUI',off:'NON',got:'Tout est débloqué !',cd:{getall:'Toutes les étoiles et la médaille d’or',big:'Tête géante',moon:'Gravité lunaire : sauts énormes',slow:'Tout au ralenti',never:'Tu ne tombes jamais',bal:'Équilibre parfait en grind et manual',spec:'Special toujours actif (points x2)',turbo:'Super vitesse',tiny:'Skateur minuscule',bag:'Ta planche est une baguette',mime:'Tous les obstacles sont des mimes',disco:'Couleurs disco'},restart:'Recommencer',newStage:'Nouvelle étape débloquée',pressHint:'manette connectée ? appuie sur un bouton',career:'Carrière',free:'Free skate',tutB:'Tutoriel',opt:'Options',inp:'Contrôle : ',inpM:{auto:'Auto',touch:'Tactile',pad:'Manette',kb:'Clavier'},freeT:'FREE SKATE',tutT:'TUTORIEL',freeInfo:'∞ sans limite',tutL:['Appuie sur {A} pour un ollie.','Maintiens {A} jusqu’à ce que la barre devienne blanche, puis relâche : Big Ollie.','Saute et appuie sur {X} en l’air : Kickflip.','En l’air, maintiens {B} pour un grab. Lâche avant de retomber.','En l’air, appuie sur {RB} pour une rotation de 180.','Saute sur une barre et appuie sur {Y} pour grinder. Équilibre avec {U} {D}.','Au sol, bouge le stick {U} puis {D} : Manual.','Enchaîne 3 figures avant de retomber : c’est un combo !'],tutDone:'Tutoriel terminé ! À toi de rider.',sub:'Skate street · tour de France + finale olympique',selT:'Choisir l’étape',starsT:'Étoiles',need:n=>'Il faut ★'+n,run:n=>'RUN '+n+'/3',rule:'3 runs de 30 s · les 2 meilleurs s’additionnent',medals:['Or','Argent','Bronze'],noMedal:'Pas de médaille',final:'Finale (2 meilleurs sur 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Choisir l’étape',standings:'Classement',you:'TOI',play:'Jouer',choose:'Choisir l’étape',dur:'Étapes ',snd:o=>'Son '+(o?'activé':'coupé'),controls:'Commandes',fs:'Plein écran',testPad:'Tester la manette',noPad:'Pas de manette · tactile ou clavier',padP:'Manette : ',rec:'Record du tour : ',lang:'Langue : Français',back:'Retour',pauseT:'Pause',resume:'Reprendre',quit:'Quitter vers le menu',menu:'Menu',STAGE:'ÉTAPE',bail:'CHUTE !',goal:'OBJECTIF !',fail:'CHUTE ✗',cleared:n=>n+' réussie',tourEnd:'Tour de France terminé',again:'Rejouer',next:(n,m)=>'Étape '+n+' · '+m+' →',goalsT:'Objectifs',
+ r:['Points de l’étape','Meilleur combo','Cassettes','Chutes','Total','Record'],g:['3 baguettes','Lettres S-K-A-T-E','Moins de 3 chutes','High score','Pro score'],
+ pd:{t:'Tester la manette',i:'Allume la manette, connecte-la en Bluetooth et appuie plusieurs fois sur A sur cet écran.',rows:['API manette','Autorisé ici','Événement','Manette','Dernier bouton','Dernière touche'],yes:'oui',no:'NON',none:'aucune',tips:['L’app bloque la manette dans cette vue. Ouvre le fichier du jeu dans Chrome.','Manette détectée. Si les boutons ne correspondent pas, utilise Configurer les boutons.','Ta manette agit comme un clavier : utilise Configurer les boutons.','Rien de détecté. Appuie sur des boutons ou change le mode de la manette.'],backSys:'retour (système)'},
+ cal:{press:b=>'Appuie sur '+b,names:{A:'le bouton OLLIE (A)',B:'le bouton GRAB (B). Si B quitte le jeu, prends-en un autre (LT, RT, Select…) ou touche Passer',X:'le bouton FLIP (X)',Y:'le bouton GRIND (Y)',LB:'le bouton ROTATION BACKSIDE (LB)',RB:'le bouton ROTATION FRONTSIDE (RB)'},done:'C’est bon ! Boutons enregistrés.',skip:'Passer ce bouton',set:'Configurer les boutons',reset:'Réinitialiser',cleared:'Configuration effacée : disposition standard.'},
+ help:{t:'Commandes',stick:'Stick gauche (ou croix) : avant pour pousser et sauter plus loin, arrière pour freiner. Haut et bas gardent l’équilibre en grind et en manual.',th:['Bouton','Seul','+ Haut','+ Bas'],rows:[['A (maintenir, relâcher)','Appui : Ollie · maintiens jusqu’à remplir la barre : Big Ollie (plus haut, plus de points)'],['X','Kickflip · 2× double · 3× triple','Impossible','360 Flip'],['B ou LT/RT (en l’air, maintenir)','Indy','Nosegrab','Tailgrab'],['Y (sur une barre)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Stick ↑ puis ↓','Manual (au sol ou juste avant de retomber)'],['Stick ↓ puis ↑','Nose manual'],['RB','Frontside 180 · encore : 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Sans Y, tu passes devant les barres et les bancs. Termine flips et rotations et lâche le grab avant de retomber. Gaps : saute-les ou tu tombes dedans.','5 objectifs par étape : 3 baguettes (difficiles : Big Ollie au-dessus des gaps, grandes rampes), les lettres S-K-A-T-E, moins de 3 chutes, High score et Pro score.'],kb:'Clavier : flèches/WASD stick · Espace ollie · C flip · V grind · B grab · X / N spin · Échap pause.'},
+ stN:['Paris','Marseille','Nice','Versailles','Métro','Jeux Olympiques'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Jardins du château','Ligne 1 · Châtelet','Finale · Place de la Concorde']},
+de:{name:'Deutsch',dropped:'gestrichen',endRun:'RUN BEENDET',timeUp:'ZEIT UM!',pressCont:'A drücken oder tippen zum Weiter',judges:'Jury',cheatsT:'Cheats',cheatsI:'Tippen zum Umschalten. Gegensätze schalten sich gegenseitig aus.',on:'AN',off:'AUS',got:'Alles freigeschaltet!',cd:{getall:'Alle Sterne und die Goldmedaille',big:'Riesenkopf',moon:'Mondschwerkraft: riesige Sprünge',slow:'Alles in Zeitlupe',never:'Du stürzt nie',bal:'Perfekte Balance bei Grinds und Manuals',spec:'Special immer an (x2 Punkte)',turbo:'Supertempo',tiny:'Winziger Skater',bag:'Dein Board ist ein Baguette',mime:'Alle Hindernisse sind Pantomimen',disco:'Discofarben'},restart:'Neu starten',newStage:'Neue Etappe frei',pressHint:'Controller verbunden? drücke eine Taste',career:'Karriere',free:'Free Skate',tutB:'Tutorial',opt:'Optionen',inp:'Eingabe: ',inpM:{auto:'Auto',touch:'Touch',pad:'Controller',kb:'Tastatur'},freeT:'FREE SKATE',tutT:'TUTORIAL',freeInfo:'∞ ohne Limit',tutL:['Drücke {A} für einen Ollie.','Halte {A}, bis der Balken weiß wird, dann loslassen: Big Ollie.','Spring und drücke {X} in der Luft: Kickflip.','Halte in der Luft {B} für einen Grab. Vor der Landung loslassen.','Drücke in der Luft {RB} für eine 180-Drehung.','Spring über ein Rail und drücke {Y} zum Grinden. Balance mit {U} {D}.','Am Boden den Stick {U} dann {D} bewegen: Manual.','Verbinde 3 Tricks vor der Landung: das ist ein Combo!'],tutDone:'Tutorial geschafft! Ab aufs Board.',sub:'Street-Skate · Tour de France + Olympia-Finale',selT:'Etappe wählen',starsT:'Sterne',need:n=>'Benötigt ★'+n,run:n=>'RUN '+n+'/3',rule:'3 Runs à 30 s · die besten 2 zählen zusammen',medals:['Gold','Silber','Bronze'],noMedal:'Keine Medaille',final:'Finale (beste 2 von 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Etappe wählen',standings:'Rangliste',you:'DU',play:'Spielen',choose:'Etappe wählen',dur:'Etappen ',snd:o=>'Ton '+(o?'an':'aus'),controls:'Steuerung',fs:'Vollbild',testPad:'Controller testen',noPad:'Kein Controller · Touch oder Tastatur',padP:'Controller: ',rec:'Tour-Rekord: ',lang:'Sprache: Deutsch',back:'Zurück',pauseT:'Pause',resume:'Weiter',quit:'Zum Menü',menu:'Menü',STAGE:'ETAPPE',bail:'STURZ!',goal:'ZIEL!',fail:'STURZ ✗',cleared:n=>n+' geschafft',tourEnd:'Tour de France beendet',again:'Nochmal spielen',next:(n,m)=>'Etappe '+n+' · '+m+' →',goalsT:'Ziele',
+ r:['Etappenpunkte','Bester Combo','Kassetten','Stürze','Gesamt','Rekord'],g:['3 Baguettes','S-K-A-T-E-Buchstaben','Unter 3 Stürzen','High Score','Pro Score'],
+ pd:{t:'Controller testen',i:'Schalte den Controller ein, verbinde ihn per Bluetooth und drücke auf diesem Bildschirm mehrmals A.',rows:['Gamepad-API','Hier erlaubt','Ereignis','Controller','Letzte Taste','Letzte Tastatur'],yes:'ja',no:'NEIN',none:'keiner',tips:['Die App sperrt den Controller in dieser Ansicht. Öffne die Spieldatei in Chrome.','Controller erkannt. Stimmen die Tasten nicht, nutze Tasten einrichten.','Dein Controller verhält sich wie eine Tastatur: nutze Tasten einrichten.','Noch nichts erkannt. Drücke Tasten oder ändere den Controller-Modus.'],backSys:'zurück (System)'},
+ cal:{press:b=>'Drücke '+b,names:{A:'die OLLIE-Taste (A)',B:'die GRAB-Taste (B). Wenn B das Spiel verlässt, nimm eine andere (LT, RT, Select…) oder tippe Überspringen',X:'die FLIP-Taste (X)',Y:'die GRIND-Taste (Y)',LB:'die BACKSIDE-DREHUNG (LB)',RB:'die FRONTSIDE-DREHUNG (RB)'},done:'Fertig! Tasten gespeichert.',skip:'Diese Taste überspringen',set:'Tasten einrichten',reset:'Zurücksetzen',cleared:'Einrichtung gelöscht: Standardbelegung aktiv.'},
+ help:{t:'Steuerung',stick:'Linker Stick (oder Steuerkreuz): nach vorn anschieben und weiter springen, nach hinten bremsen. Hoch und runter halten bei Grinds und Manuals das Gleichgewicht.',th:['Taste','Allein','+ Hoch','+ Runter'],rows:[['A (halten, loslassen)','Tippen: Ollie · halten bis der Balken voll ist: Big Ollie (höher, mehr Punkte)'],['X','Kickflip · 2× doppelt · 3× dreifach','Impossible','360 Flip'],['B oder LT/RT (Luft, halten)','Indy','Nosegrab','Tailgrab'],['Y (über einem Rail)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Stick ↑ dann ↓','Manual (am Boden oder kurz vor der Landung)'],['Stick ↓ dann ↑','Nose Manual'],['RB','Frontside 180 · nochmal: 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Ohne Y fährst du an Rails und Ledges vorbei. Beende Flips und Drehungen und lass den Grab vor der Landung los. Gaps: springen oder hineinfallen.','5 Ziele pro Etappe: 3 Baguettes (schwer: Big Ollie über Gaps, große Rampen), die S-K-A-T-E-Buchstaben, unter 3 Stürzen, High Score und Pro Score.'],kb:'Tastatur: Pfeile/WASD Stick · Leertaste ollie · C flip · V grind · B grab · X / N spin · Esc Pause.'},
+ stN:['Paris','Marseille','Nizza','Versailles','Métro','Olympia'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Schlossgärten','Linie 1 · Châtelet','Finale · Place de la Concorde']},
+it:{name:'Italiano',dropped:'scartata',endRun:'FINE RUN',timeUp:'TEMPO SCADUTO!',pressCont:'Premi A o tocca per continuare',judges:'Giudici',cheatsT:'Trucchi',cheatsI:'Tocca per attivare. Gli opposti si disattivano a vicenda.',on:'SÌ',off:'NO',got:'Tutto sbloccato!',cd:{getall:'Tutte le stelle e la medaglia d’oro',big:'Testa gigante',moon:'Gravità lunare: salti enormi',slow:'Tutto al rallentatore',never:'Non cadi mai',bal:'Equilibrio perfetto in grind e manual',spec:'Special sempre attivo (punti x2)',turbo:'Super velocità',tiny:'Skater minuscolo',bag:'La tua tavola è una baguette',mime:'Tutti gli ostacoli sono mimi',disco:'Colori disco'},restart:'Ricomincia',newStage:'Nuova tappa sbloccata',pressHint:'controller collegato? premi un tasto',career:'Carriera',free:'Free skate',tutB:'Tutorial',opt:'Opzioni',inp:'Input: ',inpM:{auto:'Auto',touch:'Touch',pad:'Controller',kb:'Tastiera'},freeT:'FREE SKATE',tutT:'TUTORIAL',freeInfo:'∞ senza limiti',tutL:['Premi {A} per un ollie.','Tieni {A} finché la barra diventa bianca, poi rilascia: Big Ollie.','Salta e premi {X} in aria: Kickflip.','In aria tieni {B} per un grab. Lascialo prima di atterrare.','In aria premi {RB} per girare di 180.','Salta su un rail e premi {Y} per il grind. Equilibrio con {U} {D}.','A terra muovi lo stick {U} poi {D}: Manual.','Concatena 3 trick prima di atterrare: è una combo!'],tutDone:'Tutorial completato! Vai a skateare.',sub:'Skate street · tour di Francia + finale olimpica',selT:'Scegli la tappa',starsT:'Stelle',need:n=>'Servono ★'+n,run:n=>'RUN '+n+'/3',rule:'3 run da 30 s · si sommano le 2 migliori',medals:['Oro','Argento','Bronzo'],noMedal:'Nessuna medaglia',final:'Finale (2 migliori su 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Scegli la tappa',standings:'Classifica',you:'TU',play:'Gioca',choose:'Scegli la tappa',dur:'Tappe ',snd:o=>'Audio '+(o?'sì':'no'),controls:'Comandi',fs:'Schermo intero',testPad:'Prova controller',noPad:'Nessun controller · touch o tastiera',padP:'Controller: ',rec:'Record del tour: ',lang:'Lingua: Italiano',back:'Indietro',pauseT:'Pausa',resume:'Riprendi',quit:'Esci al menu',menu:'Menu',STAGE:'TAPPA',bail:'CADUTA!',goal:'OBIETTIVO!',fail:'CADUTA ✗',cleared:n=>n+' superata',tourEnd:'Tour di Francia completato',again:'Gioca ancora',next:(n,m)=>'Tappa '+n+' · '+m+' →',goalsT:'Obiettivi',
+ r:['Punti tappa','Miglior combo','Cassette','Cadute','Totale','Record'],g:['3 baguette','Lettere S-K-A-T-E','Meno di 3 cadute','High score','Pro score'],
+ pd:{t:'Prova controller',i:'Accendi il controller, collegalo via Bluetooth e premi più volte A su questa schermata.',rows:['API gamepad','Consentito qui','Evento','Controller','Ultimo pulsante','Ultimo tasto'],yes:'sì',no:'NO',none:'nessuno',tips:['L’app blocca il controller in questa vista. Apri il file del gioco in Chrome.','Controller rilevato. Se i pulsanti non corrispondono, usa Configura pulsanti.','Il controller funziona come tastiera: usa Configura pulsanti.','Ancora niente. Premi i pulsanti o cambia la modalità del controller.'],backSys:'indietro (sistema)'},
+ cal:{press:b=>'Premi '+b,names:{A:'il pulsante OLLIE (A)',B:'il pulsante GRAB (B). Se B ti fa uscire, usane un altro (LT, RT, Select…) o tocca Salta',X:'il pulsante FLIP (X)',Y:'il pulsante GRIND (Y)',LB:'il pulsante GIRO BACKSIDE (LB)',RB:'il pulsante GIRO FRONTSIDE (RB)'},done:'Fatto! Pulsanti salvati.',skip:'Salta questo pulsante',set:'Configura pulsanti',reset:'Ripristina',cleared:'Configurazione cancellata: schema standard.'},
+ help:{t:'Comandi',stick:'Stick sinistro (o croce): avanti spingi e salti più lontano, indietro freni. Su e giù tengono l’equilibrio in grind e manual.',th:['Pulsante','Da solo','+ Su','+ Giù'],rows:[['A (tieni, rilascia)','Tocco: Ollie · tieni finché la barra è piena: Big Ollie (più alto, più punti)'],['X','Kickflip · 2× doppio · 3× triplo','Impossible','360 Flip'],['B o LT/RT (in aria, tieni)','Indy','Nosegrab','Tailgrab'],['Y (sopra un rail)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Stick ↑ poi ↓','Manual (a terra o appena prima di atterrare)'],['Stick ↓ poi ↑','Nose manual'],['RB','Frontside 180 · ancora: 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Senza Y passi davanti a rail e panchine. Completa flip e giri e lascia il grab prima di atterrare. Gap: saltali o ci cadi dentro.','5 obiettivi per tappa: 3 baguette (difficili: Big Ollie sui gap, rampe grandi), le lettere S-K-A-T-E, meno di 3 cadute, High score e Pro score.'],kb:'Tastiera: frecce/WASD stick · Spazio ollie · C flip · V grind · B grab · X / N spin · Esc pausa.'},
+ stN:['Parigi','Marsiglia','Nizza','Versailles','Métro','Olimpiadi'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Giardini della reggia','Linea 1 · Châtelet','Finale · Place de la Concorde']},
+pt:{name:'Português',dropped:'descartada',endRun:'FIM DA RUN',timeUp:'TEMPO!',pressCont:'Carrega em A ou toca para continuar',judges:'Juízes',cheatsT:'Batotas',cheatsI:'Toca para ligar. Os opostos desligam-se entre si.',on:'SIM',off:'NÃO',got:'Tudo desbloqueado!',cd:{getall:'Todas as estrelas e a medalha de ouro',big:'Cabeça gigante',moon:'Gravidade lunar: saltos enormes',slow:'Tudo em câmara lenta',never:'Nunca cais',bal:'Equilíbrio perfeito em grinds e manuals',spec:'Special sempre ligado (pontos x2)',turbo:'Super velocidade',tiny:'Skater minúsculo',bag:'A tua prancha é uma baguete',mime:'Todos os obstáculos são mimos',disco:'Cores disco'},restart:'Recomeçar',newStage:'Nova etapa desbloqueada',pressHint:'comando ligado? carrega num botão',career:'Carreira',free:'Free skate',tutB:'Tutorial',opt:'Opções',inp:'Controlo: ',inpM:{auto:'Auto',touch:'Toque',pad:'Comando',kb:'Teclado'},freeT:'FREE SKATE',tutT:'TUTORIAL',freeInfo:'∞ sem limite',tutL:['Carrega {A} para um ollie.','Mantém {A} até a barra ficar branca e larga: Big Ollie.','Salta e carrega {X} no ar: Kickflip.','No ar mantém {B} para um grab. Larga antes de aterrar.','No ar carrega {RB} para girar 180.','Salta para um corrimão e carrega {Y} para fazer grind. Equilíbrio com {U} {D}.','No chão move o analógico {U} e depois {D}: Manual.','Encadeia 3 truques antes de aterrar: isso é um combo!'],tutDone:'Tutorial concluído! Agora vai andar.',sub:'Skate de rua · Volta a França + final olímpica',selT:'Escolher etapa',starsT:'Estrelas',need:n=>'Precisas de ★'+n,run:n=>'RUN '+n+'/3',rule:'3 runs de 30 s · somam-se as 2 melhores',medals:['Ouro','Prata','Bronze'],noMedal:'Sem medalha',final:'Final (2 melhores de 3)',runN:n=>'Run '+n,nextRun:n=>'Run '+n+' →',toSel:'Escolher etapa',standings:'Classificação',you:'TU',play:'Jogar',choose:'Escolher etapa',dur:'Etapas ',snd:o=>'Som '+(o?'ligado':'desligado'),controls:'Controlos',fs:'Ecrã inteiro',testPad:'Testar comando',noPad:'Sem comando · toque ou teclado',padP:'Comando: ',rec:'Recorde da volta: ',lang:'Idioma: Português',back:'Voltar',pauseT:'Pausa',resume:'Continuar',quit:'Sair para o menu',menu:'Menu',STAGE:'ETAPA',bail:'QUEDA!',goal:'OBJETIVO!',fail:'QUEDA ✗',cleared:n=>n+' concluída',tourEnd:'Volta a França concluída',again:'Jogar outra vez',next:(n,m)=>'Etapa '+n+' · '+m+' →',goalsT:'Objetivos',
+ r:['Pontos da etapa','Melhor combo','Cassetes','Quedas','Total','Recorde'],g:['3 baguetes','Letras S-K-A-T-E','Menos de 3 quedas','High score','Pro score'],
+ pd:{t:'Testar comando',i:'Liga o comando, emparelha-o por Bluetooth e carrega várias vezes em A neste ecrã.',rows:['API de comando','Permitido aqui','Evento','Comando','Último botão','Última tecla'],yes:'sim',no:'NÃO',none:'nenhum',tips:['A app bloqueia o comando nesta vista. Abre o ficheiro do jogo no Chrome.','Comando detetado. Se os botões não coincidirem, usa Configurar botões.','O teu comando funciona como teclado: usa Configurar botões.','Nada detetado. Carrega em botões ou muda o modo do comando.'],backSys:'voltar (sistema)'},
+ cal:{press:b=>'Carrega '+b,names:{A:'no botão de OLLIE (A)',B:'no botão de GRAB (B). Se o B te tirar do jogo, usa outro (LT, RT, Select…) ou toca em Saltar',X:'no botão de FLIP (X)',Y:'no botão de GRIND (Y)',LB:'no botão de GIRO BACKSIDE (LB)',RB:'no botão de GIRO FRONTSIDE (RB)'},done:'Pronto! Botões guardados.',skip:'Saltar este botão',set:'Configurar botões',reset:'Repor',cleared:'Configuração apagada: esquema padrão.'},
+ help:{t:'Controlos',stick:'Analógico esquerdo (ou cruz): para a frente dás impulso e saltas mais longe, para trás travas. Cima e baixo mantêm o equilíbrio em grinds e manuals.',th:['Botão','Sozinho','+ Cima','+ Baixo'],rows:[['A (manter, largar)','Toque: Ollie · mantém até encher a barra: Big Ollie (mais alto, mais pontos)'],['X','Kickflip · 2× duplo · 3× triplo','Impossible','360 Flip'],['B ou LT/RT (no ar, manter)','Indy','Nosegrab','Tailgrab'],['Y (sobre um corrimão)','Boardslide · 2× Darkslide','Nosegrind','50-50'],['Analógico ↑ depois ↓','Manual (no chão ou mesmo antes de aterrar)'],['Analógico ↓ depois ↑','Nose manual'],['RB','Frontside 180 · outra vez: 360, 540…'],['LB','Backside 180 · 360, 540…']],notes:['Sem Y passas à frente de corrimãos e bancos. Acaba flips e giros e larga o grab antes de aterrar. Gaps: salta-os ou cais lá dentro.','5 objetivos por etapa: 3 baguetes (difíceis: Big Ollie sobre os gaps, rampas grandes), as letras S-K-A-T-E, menos de 3 quedas, High score e Pro score.'],kb:'Teclado: setas/WASD analógico · Espaço ollie · C flip · V grind · B grab · X / N spin · Esc pausa.'},
+ stN:['Paris','Marselha','Nice','Versalhes','Métro','Jogos Olímpicos'],stS:['Palais de Tokyo','Bowl du Prado','Promenade des Anglais','Jardins do palácio','Linha 1 · Châtelet','Final · Place de la Concorde']}
+};
+const LANGS=Object.keys(I18N);
+let LG=LS.get('lang','en');if(!I18N[LG])LG='en';
+const T=()=>I18N[LG];
+
+const ST=[
+ {n:'París',sub:'Palais de Tokyo',sp:120,bg:'paris',sky:['#6f7fae','#f7c59f'],sun:'#fff1d0',sunY:150,ground:'#a89d8b',walk:'#d8cfbf',line:'#8f8676',acc:'#ffd166',cloud:'#f3d3c0',root:110,fit:'paris',sk:{s3:['jardiniere'],s1:['potelet'],s2:['trott','mime'],ledge:'marble',rail:'#1f2328',ramp:'#b86f3c'},birds:'pigeon'},
+ {n:'Marsella',sub:'Bowl du Prado',sp:145,bg:'mars',sky:['#2f9bd6','#c4ecfa'],sun:'#fffbe6',sunY:55,ground:'#8e9398',walk:'#c4c8cc',line:'#6b7075',acc:'#5ec8ff',cloud:'#ffffff',root:98,fit:'om',sk:{s3:['benne'],s1:['cone'],s2:['bin'],ledge:'concrete',rail:'#c9d1d9',ramp:'#aeb3b8'},birds:'gull'},
+ {n:'Niza',sub:'Promenade des Anglais',sp:170,bg:'nice',sky:['#3bb5e0','#ffe0b3'],sun:'#fff6d6',sunY:105,ground:'#cfae92',walk:'#f0dcc8',line:'#b48a6a',acc:'#2f6fd6',cloud:'#fff4e6',root:116,fit:'nice',sk:{s3:['palmbox'],s1:['chair'],s2:['pot'],ledge:'bench',rail:'#ffffff',ramp:'#c98b52'},birds:'gull'},
+ {n:'Château',sub:'Jardin à la française',sp:195,bg:'chateau',sky:['#8fb6e0','#fff1d6'],sun:'#fffaf0',sunY:70,ground:'#cdbb8d',walk:'#e6d7b0',line:'#a8966a',acc:'#e8b923',cloud:'#ffffff',root:104,fit:'wig',sk:{s3:['hedge'],s1:['topiary'],s2:['urn'],ledge:'balust',rail:'#d4a72c',ramp:'#cfc6b4'},birds:null},
+ {n:'Métro',sub:'Ligne 1 · Châtelet',sp:225,bg:'metro',sky:['#000','#000'],ground:'#3f434b',walk:'#6b6f78',line:'#e8c547',acc:'#e8c547',root:123,fit:'metro',sk:{s3:['barrier'],s1:['portique'],s2:['clochard','clochard','valise'],ledge:'motte',rail:'#c9d1d9',ramp:'#8a9099'},birds:'pigeon'},
+ {n:'Olymp',sub:'Concorde',sp:180,bg:'olymp',comp:1,sky:['#9ec5f0','#ffd6e6'],sun:'#fff8e6',sunY:62,ground:'#8f98a3',walk:'#d7dde3',line:'#ff7eb6',acc:'#ff7eb6',cloud:'#ffffff',root:261.63,fit:'olymp',sk:{s3:['barrier'],s1:['cone'],s2:['bin','cone'],ledge:'concrete',rail:'#ff7eb6',ramp:'#8fb8ea'},birds:null}
+];
+const DIM={jardiniere:[30,16],benne:[28,18],palmbox:[26,18],hedge:[30,18],barrier:[26,14],potelet:[6,14],cone:[8,12],chair:[10,15],topiary:[10,16],portique:[12,14],trott:[16,18],mime:[8,24],bin:[12,18],pot:[12,20],urn:[12,18],clochard:[16,16],valise:[12,12]};
+const FIT={
+ paris:{sh:'#f4f1de',st:'#22336b',pants:'#1d1d1d',hat:'beret',hc:'#22336b'},
+ om:{sh:'#ffffff',band:'#5ec8ff',pants:'#22336b',hat:'cap',hc:'#5ec8ff'},
+ nice:{sh:'#ff9f1c',pants:'#2a9d8f',hat:'cap',hc:'#ffffff',glasses:1,shorts:1},
+ wig:{sh:'#2b4c9a',band:'#e8b923',pants:'#f4f1de',hat:'wig',hc:'#f7f3ea'},
+ metro:{sh:'#1d1d1d',pants:'#3a3d44',hat:'beanie',hc:'#e63946'},
+ olymp:{sh:'#1f3e8a',band:'#ffffff',pants:'#e63946',hat:'cap',hc:'#ffffff'}
+};
+const STATIONS=['CHÂTELET','BASTILLE','RÉPUBLIQUE','PIGALLE','ODÉON','BARBÈS'];
+
+const FL={kick:{n:'Kickflip',p:100,d:.24},imp:{n:'Impossible',p:170,d:.28},tre:{n:'360 Flip',p:230,d:.28}};
+const GB={indy:{n:'Indy',p:80},nose:{n:'Nosegrab',p:95},tail:{n:'Tailgrab',p:95}};
+const GD={board:{n:'Boardslide',p:60,r:75},dark:{n:'Darkslide',p:170,r:130},nose:{n:'Nosegrind',p:75,r:90},ff:{n:'50-50',p:50,r:65}};
+const MN={man:{n:'Manual',r:50},nman:{n:'Nose Manual',r:65}};
+const PRE=['','Double ','Triple '],MUL=[1,2.4,4];
+
+const CHEATS=[['getall','GETALL',1],['big','BIGHEAD'],['moon','MOONGRAVITY'],['slow','SLOWMO'],['never','NEVERFALL'],['bal','PERFECTBALANCE'],['spec','ALWAYSSPECIAL'],['turbo','TURBO'],['tiny','TINYSKATER'],['bag','BAGUETTEBOARD'],['mime','MIMEWORLD'],['disco','DISCO']];
+const CH=LS.get('cheats',{});
+const CHX=[['slow','turbo'],['big','tiny']];
+CHX.forEach(([a,b])=>{if(CH[a]&&CH[b])CH[b]=false});
+const GG=()=>CH.moon?G*.5:G;
+const HS=[15000,22000,30000,38000,46000,0],PRO=[50000,65000,80000,95000,110000,0],REQ=[0,2,4,7,10,14];
+const RIV=[['Lucas Moreau','FRA',176],['Aiko Tanaka','JPN',166],['Mateo Silva','BRA',155],['Jake Miller','USA',144],['Sofia Rossi','ITA',131],['Leon Weber','GER',117],['Inés García','ESP',99]];
+const judge=(p,b)=>Math.round(Math.max(0,Math.min(99.9,99.9*(1-Math.exp(-p/18000))-b*3))*10)/10;
+let endT=0,lastSec=99;
+let comp=null,curDur=120,gmode='career',selMode='career',tut=null,inputMode=LS.get('inp','auto'),lastIn='kb',navDir=null,navT=0,lastPoll=0;
+const TUTK=['ollie','big','flip','grab','spin','grind','manual','combo'];
+const prg=()=>curDur===Infinity?.3:1-tl/curDur;
+function isComp(){return !!ST[si].comp&&gmode==='career'}
+function tutEv(k){if(gmode==='tut'&&tut&&!tut.fin&&tut.ok<=0&&TUTK[tut.i]===k){tut.ok=1.3;sfx.tape()}}
+const KN={pad:{A:'A',X:'X',Y:'Y',B:'B',RB:'RB',U:'↑',D:'↓'},kb:{A:'SPACE',X:'C',Y:'V',B:'B',RB:'N',U:'W/↑',D:'S/↓'},touch:{A:'OLLIE',X:'FLIP',Y:'GRIND',B:'GRAB',RB:'RB',U:'↑',D:'↓'}};
+const tutText=s=>s.replace(/\{(\w+)\}/g,(m,k)=>'['+(KN[lastIn]||KN.kb)[k]+']');
+const GAPN=['Fontaine Gap','Bowl Gap','Escalier Gap','Bassin Gap','Voie Gap','Concorde Gap'];
+let bi=0;
+let mode='menu',si=0,dur=(LS.get('dur',120)===60?60:120),tl=0,cam=0,spd=0,smul=1,objs=[],nx=0,parts=[],pops=[],score=0,total=0,intro=0,shake=0,stats,clock=0,li=0,train=-9999,trainT=4;
+const P={};
+let combo;
+function resetP(){Object.assign(P,{y:GY,vy:0,air:false,grind:null,gt:'',gT:0,ramp:null,trick:null,grab:null,man:null,bal:0,bv:0,bail:0,bx:0,ang:0,spinT:0,spin0:0,gbuf:0,gbufT:'board',mbuf:0,mbufT:'man',fromRamp:false,mega:false,sp:0,spec:0,crouch:0});combo={p:0,n:[],cnt:{}}}
+resetP();
+
+/* ---------- audio ---------- */
+let ac=null,master,nb,grindG,muted=LS.get('mute',false),musicOn=false,nextT=0,stepI=0;
+function initAudio(){
+ if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
+ try{
+  ac=new(window.AudioContext||window.webkitAudioContext)();
+  master=ac.createGain();master.gain.value=muted?0:.55;master.connect(ac.destination);
+  nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;
+  const s=ac.createBufferSource();s.buffer=nb;s.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=2600;f.Q.value=1.5;
+  grindG=ac.createGain();grindG.gain.value=0;s.connect(f);f.connect(grindG);grindG.connect(master);s.start();
+ }catch(e){ac=null}
+}
+function tone(f,d,type,v,slide,t0){if(!ac)return;const t=t0||ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
+function noise(d,v,fq,t0){if(!ac)return;const t=t0||ac.currentTime,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='bandpass';f.frequency.value=fq;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(master);s.start(t,rnd()*.5);s.stop(t+d+.02)}
+const sfx={
+ pop(){noise(.05,.5,1800);tone(150,.09,'sine',.4,-90)},
+ land(){noise(.05,.35,700);tone(90,.06,'sine',.3)},
+ bail(){tone(110,.35,'sawtooth',.2,-70);noise(.3,.35,350)},
+ tape(){tone(880,.07,'square',.08);tone(1320,.1,'square',.08,0,ac&&ac.currentTime+.07)},
+ combo(){[0,4,7,12].forEach((n,i)=>tone(523*2**(n/12),.1,'square',.07,0,ac&&ac.currentTime+i*.06))},
+ special(){[0,4,7,12,16,19].forEach((n,i)=>tone(440*2**(n/12),.12,'square',.08,0,ac&&ac.currentTime+i*.05))},
+ grind(){noise(.08,.3,3200)},
+ flick(){noise(.03,.2,4000)},
+ man(){tone(330,.06,'square',.06);tone(440,.06,'square',.06,0,ac&&ac.currentTime+.05)},
+ coo(){tone(600,.05,'sine',.05,200)}
+};
+const SONGS=[
+ {bpm:168,spb:6,root:220,lead:'acc',style:'waltz',prog:[0,7,7,0,5,0,7,0],q:'mMMmmmMm',
+  mel:[12,h,11,12,14,12, 11,h,7,h,2,h, 5,h,7,8,7,5, 3,h,0,h,h,_, 5,h,8,h,12,h, 12,11,12,15,h,12, 14,h,11,h,7,8, 12,h,h,h,_,_]},
+ {bpm:150,spb:8,root:146.83,lead:'p25',style:'pop',prog:[0,7,9,5,0,7,5,7],q:'MMmMMMMM',
+  mel:[12,h,9,12,h,9,7,h, 4,h,7,h,11,h,9,7, 9,h,11,9,7,h,4,h, 5,h,7,9,h,_,_,_, 12,h,14,12,h,9,12,14, 16,h,14,h,11,h,7,h, 14,12,11,h,9,h,7,5, 7,h,h,h,_,4,7,9]},
+ {bpm:116,spb:8,root:174.61,lead:'vibe',style:'bossa',prog:[0,2,7,0,9,2,7,0],q:'MmMMmmMM',
+  mel:[4,h,h,7,h,9,h,_, 9,h,7,5,h,h,_,_, 7,h,11,h,14,h,12,11, 12,h,h,h,_,_,9,11, 12,h,9,h,5,h,4,h, 2,h,5,9,h,7,h,_, 11,h,14,h,16,h,14,11, 12,h,h,h,h,_,_,_]},
+ {bpm:132,spb:6,root:196,lead:'harp',style:'minuet',prog:[0,7,9,5,0,2,7,0],q:'MMmMMmMM',
+  mel:[12,h,7,9,11,12, 14,h,7,h,7,h, 16,h,12,14,16,17, 19,h,7,h,7,h, 17,h,19,17,16,14, 16,h,17,16,14,12, 11,h,12,14,12,11, 12,h,h,h,_,_]},
+ {bpm:184,spb:8,root:164.81,lead:'sq',style:'punk',prog:[0,8,3,10,0,8,10,7],q:'mMMMmMMM',
+  mel:[7,7,7,h,5,7,10,h, 8,h,7,h,3,h,0,h, 3,3,5,h,7,h,10,h, 10,h,12,10,7,h,5,h, 12,12,12,h,10,12,15,h, 15,h,12,h,8,h,7,h, 14,h,12,h,10,h,14,h, 11,h,14,h,11,h,7,h]}
+,
+ {bpm:144,spb:8,root:261.63,lead:'p25',style:'pop',prog:[0,5,7,0,9,5,7,0],q:'MMMMmMMM',
+  mel:[7,h,7,7,12,h,h,h, 9,h,12,h,9,h,5,h, 7,h,11,h,14,h,11,h, 12,h,h,h,7,h,4,h, 9,h,12,h,16,h,12,h, 9,h,9,12,17,h,16,h, 14,h,11,h,7,h,11,14, 12,h,h,h,_,_,_,_],fan:1},
+ {bpm:90,spb:8,root:164.81,lead:'acc',style:'boom',prog:[0,8,3,10,0,8,5,7],q:'mMMMmMmM',
+  mel:[7,h,h,10,12,h,10,7, 8,h,h,7,3,h,_,_, 3,h,5,7,10,h,7,5, 5,h,h,h,_,_,7,10, 12,h,h,15,12,h,10,7, 8,h,7,8,12,h,_,_, 8,h,7,5,3,h,5,h, 7,h,h,h,_,_,_,_]}
+];
+const songI=()=>mode==='play'?si:SONGS.length-1;
+const PW={};
+function pw(d){if(!ac)return null;if(PW[d])return PW[d];const n=40,re=new Float32Array(n),im=new Float32Array(n);for(let k=1;k<n;k++)re[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*d);return PW[d]=ac.createPeriodicWave(re,im)}
+function note(f,t,d,v,kind){
+ if(!ac)return;
+ const g=ac.createGain();g.connect(master);const os=[];
+ const mk=(type,det,duty)=>{const o=ac.createOscillator();if(duty){const w=pw(duty);if(w)o.setPeriodicWave(w);else o.type='square'}else o.type=type;o.frequency.setValueAtTime(f,t);o.detune.value=det;o.connect(g);o.start(t);o.stop(t+d+.5);os.push(o);return o};
+ if(kind==='acc'){mk(0,-9,.3);mk(0,9,.3);const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=5.5;lg.gain.value=7;l.connect(lg);os.forEach(o=>lg.connect(o.detune));l.start(t);l.stop(t+d+.1);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setValueAtTime(v,t+Math.max(.03,d-.03));g.gain.linearRampToValueAtTime(0,t+d)}
+ else if(kind==='harp'){mk(0,0,.125);mk(0,1200,.25);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+Math.min(.5,d+.25))}
+ else if(kind==='vibe'){mk('triangle',0);mk('sine',1200);g.gain.setValueAtTime(v*1.8,t);g.gain.exponentialRampToValueAtTime(.001,t+d+.35)}
+ else if(kind==='bass'){mk('triangle',0);g.gain.setValueAtTime(v,t);g.gain.setValueAtTime(v,t+d*.8);g.gain.linearRampToValueAtTime(0,t+d)}
+ else{mk(0,0,kind==='sq'?.5:.25);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(v*.5,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d)}
+}
+const kick=(t,v)=>tone(130,.16,'sine',v||.45,-90,t);
+function sched(i,t){
+ const S=SONGS[songI()],sd=60/S.bpm/2,L=S.spb*S.prog.length,mi=i%L,st=mi%S.spb,b=(mi/S.spb)|0,r=S.prog[b],mn=S.q[b]==='m',R0=S.root;
+ const tri=[0,mn?3:4,7],bf=o=>R0/2*2**((r+o)/12);
+ const n=S.mel[mi];
+ if(typeof n==='number'){let len=1;while(S.mel[(mi+len)%L]===h&&len<12)len++;note(R0*2*2**(n/12),t,len*sd*.95,S.lead==='vibe'?.045:.04,S.lead)}
+ const B=(o,d,v)=>note(bf(o),t,d,v||.2,'bass');
+ const C=(d,v)=>tri.forEach(x=>note(R0*2**((r+x)/12),t,d,v,'p25'));
+ switch(S.style){
+  case'waltz':if(st===0){B(0,sd*1.8);noise(.05,.08,500,t)}if(st===2||st===4){C(sd*.7,.016);noise(.03,.04,6000,t)}if(st===3&&b%2)B(7,sd*.9,.12);break;
+  case'pop':if(st%2===0)B(st===4?7:0,sd*.9);if(st===3||st===7)B(12,sd*.5,.12);if(st%2===1)C(sd*.4,.013);if(st===0||st===4)kick(t);if(st===2||st===6)noise(.12,.2,1700,t);noise(.02,.04,8000,t);break;
+  case'bossa':if(st===0||st===4)B(0,sd*1.4);if(st===3||st===7)B(7,sd*.9,.14);if(st===2||st===5)C(sd*1.2,.011);if(st===0||st===3||st===6)noise(.02,.06,3500,t);if(st%2)noise(.015,.025,9000,t);break;
+  case'minuet':B([0,7,tri[1],7,12,7][st],sd*.8,.13);if(st===0)kick(t,.2);break;
+  case'boom':if(st===0||(st===3&&b%2)||st===5&&b%4===3)kick(t,.5);if(st===4)noise(.14,.24,1400,t);noise(.02,st%2?.02:.045,7000,t);if(st===0)B(0,sd*1.6);if(st===3)B(0,sd*.8,.14);if(st===6)B(7,sd*1.2,.16);if(st===2)C(sd*2.5,.009);break;
+  case'punk':B(0,sd*.8,.22);if(st===0||st===3||st===4)kick(t);if(st===2||st===6)noise(.1,.25,1500,t);noise(.02,.06,7000,t);if(st%4===0)C(sd*1.8,.011);break;
+ }
+}
+function music(){
+ if(!ac||!(mode==='play'?musicOn:(mode==='menu'||mode==='res')))return;const sd=60/SONGS[songI()].bpm/2;
+ if(nextT<ac.currentTime-.3)nextT=ac.currentTime+.05;
+ while(nextT<ac.currentTime+.15){sched(stepI,nextT);nextT+=sd;stepI++}
+}
+function ohlala(){
+ if(ac){const t0=ac.currentTime;[[784,0],[659,.14],[523,.28]].forEach(([f,d])=>tone(f,.13,'square',.07,0,t0+d))}
+ try{if(!muted&&window.speechSynthesis){const u=new SpeechSynthesisUtterance('Oh là là !');u.lang='fr-FR';u.rate=1.1;u.pitch=1.25;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}
+}
+function setMute(m){muted=m;LS.set('mute',m);if(master)master.gain.value=m?0:.55;$('bSnd').textContent=$('bSnd2').textContent=T().snd(!m)}
+
+/* ---------- input state ---------- */
+const hold={key:{},touch:{},pad:{}};
+const held=a=>hold.key[a]||hold.touch[a]||hold.pad[a];
+const tStick={x:0,y:0},pStick={x:0,y:0};
+function stick(){
+ const k=hold.key,cl=v=>Math.max(-1,Math.min(1,v));
+ return{x:cl(pStick.x+tStick.x+(k.R?1:0)-(k.L?1:0)),y:cl(pStick.y+tStick.y+(k.D?1:0)-(k.U?1:0))};
+}
+const dir=()=>{const s=stick();return s.y<-.45?'up':s.y>.45?'down':'n'};
+/* THPS manual: up→down = Manual, down→up = Nose Manual */
+let vs='n',vEv=[];
+function trackStick(){
+ const y=stick().y,s=y<-.5?'up':y>.5?'down':'n';
+ if(s===vs)return;vs=s;if(s==='n')return;
+ vEv.push({s,t:clock});if(vEv.length>3)vEv.shift();
+ const n=vEv.length;if(n<2)return;const a=vEv[n-2],b=vEv[n-1];if(b.t-a.t>.45)return;
+ const k=a.s==='up'&&b.s==='down'?'man':a.s==='down'&&b.s==='up'?'nman':null;
+ if(k){vEv.length=0;manReq(k)}
+}
+function manReq(k){
+ if(mode!=='play'||P.bail>0||P.grind||P.man)return;
+ if(P.air){P.mbuf=.7;P.mbufT=k}else if(!P.crouch)startMan(k);
+}
+
+/* ---------- world ---------- */
+const curveF=u=>1-Math.sqrt(Math.max(0,1-u*u));
+function surf(wx){let y=GY,r=null;for(const o of objs)if(o.ramp&&wx>=o.x&&wx<=o.x+o.w){let yy;const u=(wx-o.x)/o.w;
+ if(o.k==='plat'){if(o.rdn&&wx>o.x+o.w-o.rdn){const v=(o.x+o.w-wx)/o.rdn;yy=GY-o.h*(o.curve?curveF(v):v)}else if(o.ru&&wx<o.x+o.ru)yy=GY-o.h*(wx-o.x)/o.ru;else yy=GY-o.h}
+ else if(o.k==='qp')yy=GY-o.h*curveF(u);else yy=GY-o.h*u;
+ if(yy<y){y=yy;r=o}}return[y,r]}
+function railTop(o,wx){return GY-(o.h2==null?o.h:o.h+(o.h2-o.h)*Math.max(0,Math.min(1,(wx-o.x)/o.w)))}
+function tapes(x,y,n,dx,arc){for(let i=0;i<n;i++)objs.push({k:'tape',x:x+i*dx,y:y-Math.sin(i/(n-1||1)*Math.PI)*arc,w:9,h:6})}
+function solid(kind,x){const st=ST[si],arr=st.sk[kind],s=CH.mime?'mime':arr[rnd()*arr.length|0],[w,h]=DIM[s];return{k:'ob',s,x,w,h,solid:1}}
+const POOLS={
+ paris:['stairs','stairs','kinked','kinked','hubba','pyramid','funbox','longrail','rail','bench','s1','s2','s3','gap','bushgap','double','railcone','platrail','bigstairs','pad'],
+ mars:['qp','qp','spine','spine','pyramid','bank','flatbar','flatbar','ledge','kicker','mega','kickrail','funbox','qp','bank','s1'],
+ nice:['picnic','picnic','chairbench','chairbench','promrail','promrail','beachstairs','bank','flatbar','s1','s2','s3','gap','kicker','pad'],
+ chateau:['grandstairs','stairs','longrail','longrail','bench','bench','bushgap','bushgap','hubba','benchrail','s1','s2','s3','kicker','railcone','kinked'],
+ metro:['escalator','escalator','concourse','concourse','stairs','bigstairs','hubba','s1','s2','s3','rail','bench','gap','double'],
+ olymp:['qp','spine','spine','pyramid','funbox','funbox','hubba','flatbar','bank','kicker','mega','kickrail','longrail','stairs','ledge','kinked']
+};
+function spawn(){
+ const st=ST[si],s=si,sp=st.sp*1.1,pool=(POOLS[st.bg]||POOLS.paris).slice();
+ if(gmode==='tut'){pool.length=0;pool.push('rail','bench','kicker','rail','benchrail','pad','stairs','pyramid','flatbar')}
+ const prog=prg();let k=pool[rnd()*pool.length|0];const x=nx;let end=x,hi=false;
+ if(gmode==='career'&&!isComp()&&bi<3&&prog>[.12,.45,.75][bi]){k=['bagGap','bagMega','bagKick'][bi];bi++}
+ const add=o=>{objs.push(o);end=Math.max(end,o.x+o.w)};
+ switch(k){
+  case's1':add(solid('s1',x));if(rnd()<.4)tapes(x-10,GY-62,3,12,10);break;
+  case's2':add(solid('s2',x));break;
+  case'double':{const a=solid('s1',x);add(a);add(solid('s1',x+a.w+18));break}
+  case'trip':add(solid('s2',x));add(solid('s1',x+sp*1.15|0));break;
+  case'bench':add({k:'bench',x,w:80+rnd()*90|0,h:14,grind:1});break;
+  case'rail':add({k:'rail',x,w:100+rnd()*140|0,h:22,grind:1});break;
+  case'railcone':{const w=110+rnd()*80|0;add({k:'rail',x,w,h:22,grind:1});add(solid('s1',x+w+sp*.55|0));break}
+  case'benchrail':{const w=90;add({k:'bench',x,w,h:14,grind:1});add({k:'rail',x:x+w+sp*.6|0,w:150,h:24,grind:1});break}
+  case'kicker':add({k:'kick',x,w:36,h:14,ramp:1,launch:470});tapes(x+46,GY-70,4,sp*.18,40);end+=sp*.9;hi=true;break;
+  case'mega':add({k:'mega',x,w:66,h:32,ramp:1,launch:650});tapes(x+80,GY-110,5,sp*.24,70);end+=sp*1.7;hi=true;break;
+  case'gap':add({k:'gap',x,w:sp*(.4+rnd()*.15)|0,gap:1});break;
+  case'longrail':add({k:'rail',x,w:280+rnd()*160|0,h:22,grind:1});break;
+  case'flatbar':add({k:'rail',x,w:120+rnd()*120|0,h:12,grind:1,bar:1});break;
+  case'ledge':add({k:'bench',x,w:120+rnd()*100|0,h:16,grind:1,skin:'park'});break;
+  case'promrail':add({k:'rail',x,w:240+rnd()*180|0,h:20,grind:1});break;
+  case'picnic':add({k:'bench',x,w:56,h:16,grind:1,skin:'picnic'});if(rnd()<.5)add({k:'bench',x:x+56+sp*.45|0,w:56,h:16,grind:1,skin:'picnic'});break;
+  case'chairbench':add({k:'bench',x,w:96,h:14,grind:1,skin:'chairs'});break;
+  case'pyramid':case'bank':case'funbox':{const bk=k==='bank',ru=bk?52:36,fl=bk?36:60+rnd()*40|0,h=bk?14:20;add({k:'plat',x,w:ru+fl+ru,ru,rdn:ru,h,ramp:1,launch:0,pyr:1});
+   if(k==='funbox')add({k:'rail',x:x+ru+6,w:fl-12,h:h+20,grind:1});break}
+  case'qp':add({k:'qp',x,w:40,h:42,ramp:1,launch:600});tapes(x+60,GY-150,4,sp*.2,30);end+=sp*1.1;break;
+  case'spine':{add({k:'qp',x,w:40,h:42,ramp:1,launch:560});const lx=x+40+sp*.75|0;add({k:'plat',x:lx,w:46,ru:0,rdn:46,h:42,ramp:1,launch:0,curve:1,pyr:1});break}
+  case'kinked':case'hubba':{const ru=40,fl=110+rnd()*60|0,h=26;add({k:'plat',x,w:ru+fl,ru,h,ramp:1,launch:60,dropN:'Stair Set'});
+   if(k==='kinked'){add({k:'rail',x:x+ru+fl-90,w:80,h:h+22,grind:1});add({k:'rail',x:x+ru+fl-10,w:76,h:h+22,h2:16,grind:1})}
+   else add({k:'bench',x:x+ru+fl-12,w:58,h:h+12,h2:12,grind:1});end+=h*1.7+sp*.6;break}
+  case'beachstairs':{const ru=40,fl=170+rnd()*60|0,h=24;add({k:'plat',x,w:ru+fl,ru,h,ramp:1,launch:60,dropN:'Stair Set'});add({k:'rail',x:x+ru+10,w:fl-20,h:h+20,grind:1});end+=h*1.7+sp*.6;break}
+  case'grandstairs':{const ru=60,fl=120,h=42;add({k:'plat',x,w:ru+fl,ru,h,ramp:1,launch:60,dropN:'Big Stairs'});add({k:'rail',x:x+ru+fl-14,w:100,h:h+22,h2:16,grind:1});end+=h*1.7+sp*.7;break}
+  case'escalator':case'concourse':{const es=k==='escalator',ru=es?120:44,fl=es?110:260+rnd()*80|0,h=es?36:30;add({k:'plat',x,w:ru+fl,ru,h,ramp:1,launch:60,dropN:'Stair Set',esc:es});
+   if(!es)add({k:'rail',x:x+ru+50,w:fl-110,h:h+20,grind:1});add({k:'rail',x:x+ru+fl-14,w:h*1.9|0,h:h+22,h2:16,grind:1});end+=h*1.7+sp*.6;break}
+  case'bushgap':add({k:'gap',x,w:sp*.48|0,gap:1,bush:1});break;
+  case's3':add(solid('s3',x));if(rnd()<.5)tapes(x,GY-66,3,12,8);break;
+  case'stairs':case'bigstairs':{const bg=k==='bigstairs',ru=bg?70:44,fl=(bg?80:90)+rnd()*60|0,h=bg?40:26;add({k:'plat',x,w:ru+fl,ru,h,ramp:1,launch:60,dropN:bg?'Big Stairs':'Stair Set'});
+   if(rnd()<.75)add({k:'rail',x:x+ru+fl-14,w:bg?96:74,h:h+22,h2:16,grind:1});end+=h*1.7+sp*.6;break}
+  case'pad':add({k:'plat',x,w:24+110,ru:24,h:10,ramp:1,launch:90,dropN:'Pad Drop'});tapes(x+60,GY-50,3,20,6);end+=sp*.4;break;
+  case'platrail':{const ru=40,fl=170;add({k:'plat',x,w:ru+fl,ru,h:20,ramp:1,launch:60,dropN:'Stair Set'});add({k:'rail',x:x+ru+30,w:110,h:42,grind:1});end+=20*1.7+sp*.5;break}
+  case'bagGap':{const w=sp*.5|0;add({k:'gap',x,w,gap:1});objs.push({k:'bag',x:x+w/2-8,y:GY-108,w:16,h:6});break}
+  case'bagMega':{add({k:'mega',x,w:66,h:32,ramp:1,launch:650});const gx=x+66+sp*.3|0;add({k:'gap',x:gx,w:sp*.85|0,gap:1});objs.push({k:'bag',x:x+66+sp*.82,y:GY-190,w:16,h:6});break}
+  case'bagKick':{add({k:'kick',x,w:36,h:14,ramp:1,launch:470});const gx=x+36+sp*.08|0;add({k:'gap',x:gx,w:sp*.62|0,gap:1});objs.push({k:'bag',x:x+36+sp*.41-8,y:GY-122,w:16,h:6});break}
+  case'kickrail':add({k:'kick',x,w:36,h:14,ramp:1,launch:470});add({k:'rail',x:x+36+sp*.3|0,w:220,h:36,grind:1,high:1});break;
+ }
+
+ if(gmode==='career'&&!isComp()&&li<5&&prog>li*.17+.06){objs.push({k:'letter',ch:'SKATE'[li],x:x+(hi?70:-30),y:hi?GY-118:GY-66,w:10,h:10});li++}
+ if(st.birds&&rnd()<.45){const n=1+rnd()*3|0;for(let i=0;i<n;i++){const g=st.birds==='gull';objs.push({k:'bird',g,x:end+20+rnd()*60,y:g?GY-110-rnd()*70:GY-2,w:4,h:3,fly:g?1:0,vx:g?-25:0,vy:0})}}
+ nx=end+sp*(gmode==='tut'?1.5+rnd():.72+rnd()*(1.05-.08*s));
+}
+function pop(t,col){pops.push({t,col:col||'#fff',l:1.3});if(pops.length>3)pops.shift()}
+function part(x,y,n,col,vy,sp){for(let i=0;i<n;i++)parts.push({x,y,vx:(rnd()-.5)*sp-spd*.3,vy:-rnd()*vy,l:.3+rnd()*.4,col})}
+function addTrick(n,p){const k=combo.cnt[n]=(combo.cnt[n]||0)+1;combo.p+=p*.5**(k-1);combo.n.push(n)}
+function bank(){
+ if(combo.p<=0){combo={p:0,n:[],cnt:{}};P.memM=P.memG=null;return}
+ const m=Math.max(1,combo.n.length);let v=Math.round(combo.p*m);if(P.spec>0)v*=2;score+=v;
+ if(v>stats.best){stats.best=v;stats.bn=combo.n.slice(-3).join(' + ')||'Ollie'}
+ if(m>=3)tutEv('combo');
+ if(combo.n.length){pop('+'+v+(m>1?'  x'+m:''),ST[si].acc);if(m>1)sfx.combo();if(isComp()&&v>600)noise(.9,.14,1100)}
+ if(P.spec<=0){P.sp+=v/6000;if(P.sp>=1){P.spec=12;P.sp=1;pop('SPECIAL!','#ff4fa3');sfx.special()}}
+ combo={p:0,n:[],cnt:{}};P.memM=P.memG=null;
+}
+function bail(){
+ if(P.bail>0)return;
+ if(CH.never){P.trick=null;P.grab=null;P.ang=P.spinT=P.spin0=((Math.round(P.spinT/180)*180)%360+360)%360;P.bal=0;P.bv=0;if(P.y>GY){P.y=GY;P.vy=-400;P.air=true}return}
+ Object.assign(P,{memM:null,memG:null,drop:null,bail:.95,trick:null,grab:null,man:null,grind:null,ramp:null,air:true,vy:Math.min(P.vy,-150),bx:0,gbuf:0,mbuf:0,sp:0,spec:0,crouch:0});
+ P.ang=P.spinT=P.spin0=((Math.round(P.spinT/180)*180)%360+360)%360;
+ smul=.35;combo={p:0,n:[],cnt:{}};stats.bails++;if(gmode==='career'&&!isComp()&&stats.bails<=3){noise(.12,.4,2600);if(stats.bails===3)pop('✗ '+T().g[2],'#ff6b6b')}sfx.bail();pop(T().bail,'#ff4f4f');shake=7;
+ part(cam+PX,P.y,10,ST[si].walk,120,160);
+}
+const memBal=()=>({bal:P.bal,bv:P.bv,gT:P.gT});
+function takeoff(){if(P.man)P.memM=memBal();if(P.grind)P.memG=memBal();P.spin0=P.spinT=P.ang;P.man=null;P.grind=null;P.air=true;P.crouch=0}
+function jump(){
+ const s=stick(),f=s.x>.4?1.12:1,ch=Math.min(1,P.crouch/.45);
+ if(P.man)addTrick(MN[P.man.k].n,0);
+ const big=P.crouch>=.4,dn=P.ramp&&P.ramp.k==='plat'?P.ramp.dropN:null;
+ P.vy=-(P.ramp&&P.ramp.k!=='plat'?470:OLLIE)*f*(big?1.2:1);P.ramp=null;takeoff();P.drop=dn;combo.p+=10;sfx.pop();part(cam+PX,P.y,big?10:5,'#ddd',40,60);
+ tutEv(big?'big':'ollie');
+ if(big){addTrick('Big Ollie',60);tone(520,.08,'square',.05)}
+}
+function settle(){
+ if(P.trick){if(P.trick.t/P.trick.d<.7){bail();return false}finishTrick()}
+ if(P.grab){bail();return false}
+ if(Math.abs(P.spinT-P.ang)>50){bail();return false}
+ P.ang=P.spinT;const s=P.spinT-P.spin0,deg=Math.round(Math.abs(s)/180)*180;
+ if(deg>=180){tutEv('spin')}
+ if(deg>=180)addTrick((s>0?'FS ':'BS ')+deg,deg/180*90*(deg>=540?1.25:1));
+ P.ang=P.spinT=P.spin0=((P.ang%360)+360)%360;
+ return true;
+}
+function finishTrick(){tutEv('flip');const t=P.trick,f=FL[t.k];addTrick(PRE[t.cnt-1]+f.n,f.p*MUL[t.cnt-1]);P.trick=null}
+function finishGrab(){tutEv('grab');const g=P.grab;addTrick(GB[g.k].n,Math.round(GB[g.k].p+g.t*380));P.grab=null}
+function snapGrind(o,type){
+ if(!settle())return;
+ if(P.fromRamp){addTrick('Ramp 2 Rail',200);P.fromRamp=false}
+ const mg=P.memG;Object.assign(P,{grind:o,gt:type,gT:mg?mg.gT:0,bal:mg?mg.bal:(rnd()-.5)*.2,bv:mg?mg.bv*.5:0,air:false,vy:0,y:railTop(o,cam+PX),gbuf:0,mbuf:0});
+ addTrick(GD[type].n,GD[type].p);sfx.grind();tutEv('grind');part(cam+PX,P.y,6,'#ffd23f',80,100);
+}
+function startMan(k){tutEv('manual');P.man={k,t:0};const mm=P.memM;P.bal=mm?mm.bal:(rnd()-.5)*.2;P.bv=mm?mm.bv*.5:0;P.gT=mm?mm.gT:0;sfx.man();if(!combo.n.length&&combo.p<=0)combo.p=1}
+function act(a){
+ if(mode!=='play'||P.bail>0)return;
+ const onG=!P.air||P.grind,d=dir();
+ if(a==='A'){if(onG&&!P.crouch)P.crouch=.001;return}
+ if(a==='X'){
+  const k=d==='up'?'imp':d==='down'?'tre':'kick';
+  if(onG)jump();
+  if(P.trick){if(P.trick.cnt<3&&P.trick.t<P.trick.d){P.trick.cnt++;P.trick.d+=FL[P.trick.k].d*.8;sfx.flick()}}
+  else if(!P.grab){P.trick={k,cnt:1,t:0,d:FL[k].d};sfx.flick()}
+  return;
+ }
+ if(a==='B'){if(P.air&&!P.grind&&!P.trick&&!P.grab)P.grab={k:d==='up'?'nose':d==='down'?'tail':'indy',t:0};return}
+ if(a==='Y'){
+  const k=d==='up'?'nose':d==='down'?'ff':'board';
+  if(P.grind){if(P.gt==='board'&&k==='board'){P.gt='dark';addTrick('Darkslide',GD.dark.p);sfx.grind()}return}
+  if(!P.air||P.man)jump();
+  if(P.gbuf>0&&P.gbufT==='board'&&k==='board')P.gbufT='dark';else P.gbufT=k;
+  P.gbuf=.8;return;
+ }
+ if((a==='LB'||a==='RB')&&P.air&&!P.grind){P.spinT+=a==='RB'?180:-180;sfx.flick()}
+}
+function balance(dt){
+ if(CH.bal){P.gT+=dt;P.bal*=.9;P.bv=0;return true}
+ P.gT+=dt;const k=.7+P.gT*.22,sy=P.gT>.3?stick().y:0;
+ P.bv+=(P.bal*1.6*k+(rnd()-.5)*2.4*k)*dt;P.bv-=sy*4.5*dt;P.bv*=Math.pow(.55,dt);P.bal+=P.bv*dt;
+ if(Math.abs(P.bal)>1){bail();return false}return true;
+}
+
+function update(dt){
+ if(intro>0)intro-=dt;
+ tl-=dt;
+ if(curDur!==Infinity&&mode==='play'){const sc=Math.ceil(tl);if(sc!==lastSec&&sc<=10&&sc>0){lastSec=sc;tone(sc<=3?1320:880,.09,'square',.09);if(sc<=3)tone(sc<=3?1760:1100,.06,'square',.05,0,ac&&ac.currentTime+.1)}
+  if(tl<=0){mode='end';endT=0;musicOn=false;lastSec=99;P.crouch=0;P.grab&&finishGrab();[523,659,784,1047].forEach((f,i)=>tone(f,.18,'square',.08,0,ac&&ac.currentTime+i*.09));for(const k in hold.key)hold.key[k]=false;showTc();$('bP').classList.add('hide')}}
+ if(mode==='end'){endT+=dt;if(endT>8)finishEnd()}
+ const st=ST[si],wx=cam+PX,s=stick();
+ trackStick();
+ const tm=P.bail>0?.35:s.x>.4?1.32:s.x<-.4?.5:1;
+ if(tut&&tut.ok>0){tut.ok-=dt;if(tut.ok<=0){tut.i++;if(tut.i>=TUTK.length){tut.fin=1;LS.set('tutDone',1);sfx.special()}}}
+ smul+=(tm-smul)*Math.min(1,dt*(P.air?.4:1.6));
+ spd=st.sp*(1+.15*(prg()))*smul*(gmode==='tut'?.85:1)*(CH.turbo?1.45:1);
+ if(CH.spec){P.spec=12;P.sp=1}
+ cam+=spd*dt;
+ if(st.bg==='metro'){trainT-=dt;if(trainT<=0&&train<-900){train=W+40;trainT=9+rnd()*6}if(train>-900)train-=(620+spd)*dt}
+ if(P.spec>0){P.spec-=dt;P.sp=Math.max(0,P.spec/12);if(rnd()<.5)part(wx+(rnd()-.5)*10,P.y-10-rnd()*20,1,st.acc,30,30)}
+ while(nx<cam+W+140)spawn();
+ for(const o of objs){
+  if(o.k==='bird'){
+   if(!o.fly&&Math.abs(o.x-wx)<55){o.fly=1;o.vy=-70-rnd()*50;o.vx=30+rnd()*70;if(rnd()<.5)sfx.coo()}
+   if(o.fly){o.x+=o.vx*dt;o.y+=o.vy*dt;if(!o.g)o.vy-=15*dt}
+  }else if(o.k==='bag'&&!o.got&&Math.abs(wx-(o.x+8))<16&&Math.abs(P.y-14-o.y)<19){
+   o.got=1;stats.bag++;score+=250;ohlala();pop('OH LÀ LÀ !  '+stats.bag+'/3','#ffd166');part(o.x+8,o.y,12,'#ffd166',80,100);goalChk();
+  }else if((o.k==='tape'||o.k==='letter')&&!o.got&&Math.abs(wx-(o.x+4))<11&&Math.abs(P.y-14-o.y)<19){
+   o.got=1;sfx.tape();part(o.x+4,o.y,8,st.acc,60,80);
+   if(o.k==='tape'){score+=50;stats.tapes++}
+   else{stats.lets+=o.ch;pop(o.ch,st.acc);if(stats.lets.length===5){score+=1000;pop('S-K-A-T-E! +1000',st.acc);goalChk()}}
+  }
+ }
+ objs=objs.filter(o=>!o.got&&o.x+o.w>cam-140&&!(o.y<-30));
+ if(P.bail>0){
+  P.bail-=dt;P.bx+=dt;P.vy+=GG()*dt;P.y=Math.min(GY,P.y+P.vy*dt);if(P.y>=GY)P.vy=0;
+  if(P.bail<=0){P.air=false;P.y=surf(cam+PX)[0];P.vy=0}
+  return;
+ }
+ if(!P.air&&!P.grind&&!P.man&&s.x>.4&&rnd()<.15)part(wx-6,GY-1,1,'#cfc3d8',20,40);
+ if(P.crouch>0){if(P.air&&!P.grind)P.crouch=0;else if(held('A'))P.crouch=Math.min(.6,P.crouch+dt);else jump()}
+ if(P.grab){if(held('B')||P.grab.t<(P.grab.min||0))P.grab.t+=dt;else finishGrab()}
+ if(P.trick){P.trick.t+=dt;if(P.trick.t>=P.trick.d)finishTrick()}
+ if(P.spinT!==P.ang){const st2=1100*dt,df=P.spinT-P.ang;P.ang+=Math.abs(df)<st2?df:Math.sign(df)*st2}
+ if(P.gbuf>0)P.gbuf-=dt;if(held('Y')&&P.air&&P.gbuf<.1)P.gbuf=.1;
+ if(P.mbuf>0)P.mbuf-=dt;
+ if(P.grind){
+  const g=P.grind;combo.p+=GD[P.gt].r*dt;P.y=railTop(g,wx);
+  if(rnd()<.7)part(wx-3,P.y,1,'#ffd23f',70,90);
+  if(!balance(dt))return;
+  const nr=wx>g.x+g.w?objs.find(o=>o.grind&&o!==g&&Math.abs(o.x-(g.x+g.w))<8&&Math.abs(railTop(o,o.x)-railTop(g,g.x+g.w))<6):null;
+  if(nr){P.grind=nr}else if(wx>g.x+g.w){P.memG=memBal();P.grind=null;P.air=true;P.vy=-80;P.crouch=0;P.spin0=P.spinT=P.ang}
+ }else if(!P.air){
+  if(!P.ramp&&gapAt(wx)){P.air=true;P.vy=30;P.man=null;P.crouch=0;P.spin0=P.spinT=P.ang;return}
+  const[sy,r]=surf(wx);
+  if(P.man){combo.p+=MN[P.man.k].r*dt;P.man.t+=dt;if(!balance(dt))return;if(rnd()<.3)part(wx+(P.man.k==='man'?-7:7),sy,1,'#fff',20,30)}
+  if(P.ramp&&!r&&!P.ramp.launch){P.ramp=null;P.y=sy}
+  else if(P.ramp&&!r){
+   if(P.man){addTrick(MN[P.man.k].n,0);P.man=null}
+   P.vy=-P.ramp.launch*(s.x>.4?1.1:1)*(P.crouch>=.4?1.08:1);P.fromRamp=P.ramp.k!=='plat';P.mega=P.ramp.k==='mega';const dn=P.ramp.k==='plat'?P.ramp.dropN:null;P.ramp=null;takeoff();P.drop=dn;if(!dn)sfx.pop();
+  }else{P.y=sy;P.ramp=r}
+ }else{
+  P.vy+=GG()*dt;if(CH.moon&&P.y<64&&P.vy<0){P.vy*=.5;if(P.y<48)P.vy=0}const ny=P.y+P.vy*dt;let done=false;
+  if(P.gbuf>0&&P.vy>-140)for(const o of objs)if(o.grind&&wx>=o.x-4&&wx<=o.x+o.w-6){
+   const top=railTop(o,wx);if(ny>=top-34&&P.y<=top+8){snapGrind(o,P.gbufT);done=true;break}
+  }
+  if(!done){
+   const[sy,r]=surf(wx);
+   const gp=gapAt(wx);if(gp&&ny>=GY+26){bail();return}
+   if(ny>=sy&&!gp){
+    if(P.y>GY+2){bail();return}
+    if(!settle())return;
+    P.y=sy;P.air=false;P.vy=0;P.ramp=r;sfx.land();part(wx,sy,6,'#cfc3d8',50,90);
+    if(P.mega&&P.fromRamp)addTrick('Mega Air',150);
+    if(P.drop){addTrick(P.drop,P.drop==='Big Stairs'?180:P.drop==='Pad Drop'?30:100);P.drop=null}
+    P.fromRamp=P.mega=false;
+    if(P.mbuf>0){P.mbuf=0;startMan(P.mbufT)}else bank();
+   }else P.y=ny;
+  }
+ }
+ for(const o of objs)if(o.solid&&wx+4>o.x&&wx-4<o.x+o.w&&P.y>GY-o.h+3){bail();break}
+ for(const o of objs)if(o.gap&&!o.done){if(o.b0==null&&wx>o.x)o.b0=stats.bails;if(wx>o.x+o.w){o.done=1;if(P.bail<=0&&o.b0===stats.bails){const n=GAPN[si];if(P.air||P.grind)addTrick(n,150);else{score+=150;pop(n+' +150',st.acc)}}}}
+ if(gmode==='career'&&!isComp()&&score>=HS[si]&&!stats.hs){stats.hs=1;goalChk()}
+ if(gmode==='career'&&!isComp()&&score>=PRO[si]&&!stats.pro){stats.pro=1;goalChk()}
+}
+function gapAt(wx){for(const o of objs)if(o.gap&&wx>o.x+2&&wx<o.x+o.w-2)return o;return null}
+function goalsNow(){return[stats.bag>=3,stats.lets.length===5,stats.bails<3,score>=HS[si],score>=PRO[si]]}
+function saveGoal(i){if(gmode!=='career'||isComp())return;const GS=LS.get('goals',{}),a=GS[si]||[false,false,false,false,false];if(a[i])return;const b0=starsTotal();a[i]=true;GS[si]=a;LS.set('goals',GS);const b1=starsTotal();
+ REQ.forEach((r,j)=>{if(b0<r&&b1>=r)pop(T().newStage+': '+T().stN[j],'#43e7ff')})}
+function goalChk(){const g=goalsNow();g.forEach((v,i)=>{if(i!==2&&v&&!stats.gd[i]){stats.gd[i]=1;saveGoal(i);pop(T().goal+' '+T().g[i],'#7bd389');sfx.special()}})}
+
+/* ---------- drawing helpers ---------- */
+const grads={};
+function sky(st){return grads[st.n]||(grads[st.n]=(()=>{const g=c.createLinearGradient(0,0,0,GY);g.addColorStop(0,st.sky[0]);g.addColorStop(1,st.sky[1]);return g})())}
+function rep(par,sp,fn){const o=cam*par;for(let i=Math.floor(o/sp)-1;;i++){const x=rd(i*sp-o);if(x>W+20)break;fn(x,i)}}
+const R=(x,y,w,h,col)=>{if(col)c.fillStyle=col;c.fillRect(rd(x),rd(y),rd(w),rd(h))};
+function label(s,x,y,col,sz,al){c.font=(sz||5)+'px "Press Start 2P",monospace';c.textAlign=al||'center';c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y)}
+function skyBase(st){
+ c.fillStyle=sky(st);c.fillRect(0,0,W,GY);
+ if(st.sun){c.fillStyle=st.sun;c.beginPath();c.arc(360,st.sunY,30,0,7);c.fill();c.fillStyle=st.sky[1];for(let i=0;i<4;i++)c.fillRect(325,st.sunY+8+i*6,70,1+i)}
+ c.fillStyle=st.cloud;rep(.05,230,(x,i)=>{const y=18+h1(i,5)*60|0,w=30+h1(i,6)*50|0;R(x,y,w,5);R(x+8,y-4,w-20,4);R(x+16,y-7,w/3,3)});
+}
+function palm(x,base,h){
+ for(let k=0;k<h;k+=5)R(x+Math.sin(k/h*1.3)*9,base-k-5,3,6,'#7a5a3a');
+ const tx=x+Math.sin(1.3)*9+1,ty=base-h;c.strokeStyle='#2f7d4a';c.lineWidth=3;
+ for(const a of[-2.6,-2,-1.2,-.5,.2]){c.beginPath();c.moveTo(tx,ty);c.quadraticCurveTo(tx+Math.cos(a)*14,ty+Math.sin(a)*14,tx+Math.cos(a)*24,ty+Math.sin(a)*8+10);c.stroke()}
+}
+function groundBase(st,tile){
+ R(0,GY,W,6,st.walk);R(0,GY+6,W,H-GY-6,st.ground);
+ c.fillStyle='rgba(0,0,0,.25)';for(let x=-(cam%tile);x<W;x+=tile)c.fillRect(rd(x),GY,1,6);
+}
+/* ---------- stage backdrops ---------- */
+function eiffel(x,base,h,col,st){
+ c.fillStyle=col;c.beginPath();c.moveTo(x-34,base);c.lineTo(x-10,base-h*.42);c.lineTo(x-4,base-h*.75);c.lineTo(x-1,base-h);c.lineTo(x+1,base-h);c.lineTo(x+4,base-h*.75);c.lineTo(x+10,base-h*.42);c.lineTo(x+34,base);c.closePath();c.fill();
+ c.fillStyle=sky(st);c.beginPath();c.ellipse(x,base,17,h*.2,0,Math.PI,Math.PI*2);c.fill();
+ R(x-14,base-h*.42-2,28,3,col);R(x-7,base-h*.75-2,14,2);R(x,base-h-8,1,8);
+}
+function bgParis(st){
+ skyBase(st);
+ rep(.03,1500,x=>eiffel(x+300,GY-40,150,'#5d6688',st));
+ rep(.15,40,(x,i)=>{const h=50+h1(i,1)*45|0;R(x,GY-30-h,39,h+30,'#9095b3');R(x+3,GY-36-h,33,6,'#7c82a3');if(h1(i,2)>.5)R(x+8,GY-40-h,3,4)});
+ rep(.4,64,(x,i)=>{
+  const hb=72+h1(i,3)*26|0,y=GY-hb;
+  R(x,y,62,hb,i%2?'#e8dcc4':'#efe4cf');
+  c.fillStyle='#6f7a8e';c.beginPath();c.moveTo(x,y);c.lineTo(x+6,y-14);c.lineTo(x+56,y-14);c.lineTo(x+62,y);c.fill();
+  R(x+10,y-20,5,7,'#c97a5a');R(x+44,y-19,5,6);
+  for(let k=0;k<3;k++)R(x+14+k*14,y-10,5,6,'#e8dcc4');
+  for(let fy=y+6;fy<GY-26;fy+=13){for(let k=0;k<4;k++)R(x+6+k*14,fy,5,9,'#4a5568');if(((fy-y)/13|0)%3===1)R(x+2,fy+9,58,1,'#2d3138')}
+  const aw=['#b23a48','#2f6b4f','#22336b'][i%3];R(x+2,GY-22,58,22,'#7d6b5e');R(x+8,GY-18,20,12,'#a9c1cf');R(x+34,GY-18,20,12,'#a9c1cf');for(let k=0;k<58;k+=6)R(x+2+k,GY-26,3,5,aw),R(x+5+k,GY-26,3,5,'#f4f1de');
+ });
+ setLayer(.55,520,[palais,moulin,louvre,arcT,notreDame,pompidou],60,.1);
+ setLayer(.85,300,[busker,x=>stand(x,'CRÊPES','#b23a48'),cafe,bouquinistes,morris,x=>stand(x,'GLACES','#2f6fd6')],40,.25);
+ rep(.85,150,x=>{R(x,GY-62,2,62,'#1f2328');R(x-3,GY-72,8,10,'#1f2328');R(x-2,GY-70,6,6,'#ffe9a8')});
+ groundBase(st,24);
+ c.fillStyle='rgba(0,0,0,.12)';for(let x=-(cam%24);x<W;x+=24)c.fillRect(rd(x),GY+6,1,H);
+}
+function bgMars(st){
+ skyBase(st);
+ R(0,GY-92,W,62,'#1e78b4');
+ rep(.2,23,(x,i)=>R(x,GY-88+(i*7)%55,6,1,'rgba(255,255,255,.55)'));
+ rep(.22,330,(x,i)=>boat(x+60,i));
+ setLayer(.3,520,[citeRadieuse,mucem,wheel,velodrome],60,.2);
+ rep(.05,1500,x=>{const x0=x+260;c.fillStyle='#9a8f63';c.beginPath();c.moveTo(x0-160,GY-30);c.lineTo(x0-30,GY-118);c.lineTo(x0+20,GY-124);c.lineTo(x0+170,GY-30);c.fill();
+  R(x0-14,GY-140,32,16,'#d9cdb5');R(x0-2,GY-172,8,32);R(x0,GY-178,4,6,'#e8b923');R(x0+1,GY-184,2,6)});
+ rep(.12,260,(x,i)=>{c.fillStyle='#e4ddcd';c.beginPath();c.moveTo(x,GY-30);c.lineTo(x+30+h1(i,4)*30,GY-60-h1(i,7)*25);c.lineTo(x+110,GY-30);c.fill()});
+ rep(.45,190,(x,i)=>{
+  const h=36+h1(i,8)*26|0,w=150;R(x,GY-h,w,h,'#b9bdc1');R(x,GY-h,w,3,'#e1e6ea');
+  c.fillStyle='#a3a8ad';c.beginPath();c.arc(x+w,GY,h,Math.PI,Math.PI*1.5);c.lineTo(x+w,GY);c.fill();
+  const tags=['OM','PRADO','13','BOWL','ALLEZ'],cols=['#5ec8ff','#ff4fa3','#ffd166','#7bd389'];
+  label(tags[i%5],x+40,GY-h/2-4,cols[i%4],9);
+ });
+ rep(.7,230,(x,i)=>palm(x,GY,62+h1(i,9)*24|0));
+ rep(.8,24,(x,i)=>{R(x,GY-46,1,46,'rgba(60,70,80,.55)')});R(0,GY-46,W,2,'rgba(60,70,80,.55)');c.strokeStyle='rgba(60,70,80,.25)';c.lineWidth=1;rep(.8,8,(x,i)=>{c.beginPath();c.moveTo(x,GY-46);c.lineTo(x+8,GY-38);c.stroke()});
+ setLayer(.85,420,[spectators,x=>stand(x,'PANISSE','#ff9f1c'),petanque,spectators],100,.25);
+ rep(.85,500,x=>{R(x+40,GY-110,3,110,'#5b6066');R(x+32,GY-114,20,6,'#3e4349');R(x+34,GY-110,16,3,'#fff6c8')});
+ groundBase(st,40);
+}
+function bgNice(st){
+ skyBase(st);
+ rep(.04,300,(x,i)=>{c.fillStyle='#9fb6cf';c.beginPath();c.moveTo(x-20,GY-80);c.lineTo(x+60+h1(i,1)*60,GY-130-h1(i,2)*30);c.lineTo(x+200,GY-80);c.fill()});
+ setLayer(.1,380,[negresco,vieuxNice,colline],30,.15);
+ R(0,GY-82,W,48,'#1fa5c4');R(0,GY-44,W,10,'#5fd0e0');
+ rep(.25,31,(x,i)=>R(x,GY-78+(i*11)%34,8,1,'rgba(255,255,255,.5)'));
+ R(0,GY-34,W,26,'#bdb6ad');rep(.6,7,(x,i)=>R(x,GY-32+(i*5)%22,2,1,'#8f8a82'));
+ rep(.6,130,(x,i)=>{const cA=['#2f6fd6','#ff9f1c','#e63946'][i%3];R(x+10,GY-46,1,22,'#6b5a48');c.fillStyle=cA;c.beginPath();c.arc(x+10,GY-46,13,Math.PI,0);c.fill();for(let k=-12;k<12;k+=6)R(x+10+k,GY-50,3,4,'#fff');R(x+2,GY-12,16,3,'#fff6e8')});
+ setLayer(.6,460,[iLoveNice,carnival,x=>stand(x,'FLEURS','#e63946'),chairsRow,x=>stand(x,'SOCCA','#ff9f1c')],80,.3);
+ rep(.75,240,(x,i)=>palm(x+60,GY-8,70+h1(i,3)*20|0));
+ R(0,GY-14,W,1,'#ffffff');rep(1,12,x=>R(x,GY-14,1,8,'#ffffff'));R(0,GY-8,W,2,'#e9e2d9');
+ groundBase(st,30);
+}
+function bgChateau(st){
+ skyBase(st);
+ rep(.08,950,x=>{
+  const x0=x+100,y=GY-100;R(x0,y,400,70,'#efe3c8');
+  c.fillStyle='#5d6d8a';c.beginPath();c.moveTo(x0-4,y);c.lineTo(x0+8,y-14);c.lineTo(x0+392,y-14);c.lineTo(x0+404,y);c.fill();
+  R(x0+160,y-26,80,96,'#f4ead4');c.fillStyle='#5d6d8a';c.beginPath();c.ellipse(x0+200,y-26,30,16,0,Math.PI,Math.PI*2);c.fill();R(x0+198,y-48,4,8,'#e8b923');
+  R(x0-4,y-1,408,2,'#d4a72c');
+  for(let k=0;k<26;k++)if(k<10||k>15){R(x0+8+k*15,y+10,5,14,'#7b8fb0');R(x0+8+k*15,y+34,5,14,'#7b8fb0')}
+  for(let k=0;k<4;k++)R(x0+168+k*18,y+6,8,20,'#7b8fb0');
+ });
+ rep(.35,128,(x,i)=>{
+  R(x,GY-38,100,18,'#3f7d3a');R(x,GY-38,100,3,'#58a04f');
+  c.fillStyle='#2f6b2e';c.beginPath();c.moveTo(x+104,GY-20);c.lineTo(x+114,GY-58);c.lineTo(x+124,GY-20);c.fill();
+  for(let k=0;k<10;k++)R(x+6+k*10,GY-22,2,2,['#e63946','#ffd166','#ff9fb2'][(i+k)%3]);
+ });
+ rep(.35,896,x=>{const x0=x+40;R(x0,GY-26,46,8,'#cfc6b4');R(x0+4,GY-30,38,4,'#9fd3f0');for(let k=0;k<3;k++){const hh=18+Math.sin(clock*6+k*2)*5;R(x0+12+k*10,GY-30-hh,2,hh,'#bfe6ff')}});
+ setLayer(.5,520,[gate,equestrian,orangerie,hameau,apollo],40,.12);
+ setLayer(.85,560,[x=>stand(x,'BRIOCHE','#2b4c9a'),x=>stand(x,'MACARONS','#ff9fb2'),peacock],100,.35);
+ rep(.7,320,x=>{R(x,GY-22,10,22,'#d8d0c0');R(x+2,GY-38,6,16,'#f2efe8');R(x+3,GY-43,4,5)});
+ groundBase(st,36);
+ c.fillStyle='rgba(120,100,60,.35)';rep(1,9,(x,i)=>c.fillRect(x,GY+8+(i*7)%26,2,1));
+}
+function bgMetro(st){
+ R(0,0,W,GY,'#23262c');
+ c.fillStyle='#e9e4d6';c.beginPath();c.ellipse(W/2,GY+40,W*.78,GY+10,0,Math.PI,Math.PI*2);c.fill();
+ c.fillStyle='#d3ccba';for(let y=40;y<GY-58;y+=6)c.fillRect(0,y,W,1);
+ let row=0;for(let y=40;y<GY-58;y+=6,row++){const o=(cam*.5+row%2*6)%12;for(let x=-o;x<W;x+=12)c.fillRect(rd(x),y,1,6)}
+ rep(.5,110,x=>{R(x,30,22,3,'#fff6c8');c.fillStyle='rgba(255,246,200,.12)';c.fillRect(x-10,33,42,20)});
+ rep(.5,560,(x,i)=>{R(x,64,100,18,'#ffffff');R(x+1,65,98,16,'#1f3e8a');label(STATIONS[(i%6+6)%6],x+50,70,'#ffffff',6)});
+ setLayer(.5,280,[posterM,x=>guimard(x,58),metroMap,mosaic,posterM],140,.08);
+ R(0,GY-58,W,58,'#15171b');R(0,GY-12,W,2,'#6b6f78');R(0,GY-7,W,2,'#6b6f78');
+ if(train>-900){
+  const L=620;R(train,GY-56,L,46,'#d9dee2');R(train,GY-32,L,4,'#2b5fb3');
+  for(let k=6;k<L-14;k+=22)R(train+k,GY-50,14,12,'#2a3240');
+  for(let k=60;k<L;k+=150){R(train+k,GY-52,20,40,'#b9c0c6');R(train+k+9,GY-52,1,40,'#8a9099')}
+  label('NEW YORK? NON, PARIS',train+300,GY-22,'#ff4fa3',6);
+ }
+ setLayer(.9,460,[busker,photomaton,vending],200,.3);
+ groundBase(st,32);R(0,GY+1,W,2,'#e8c547');
+}
+function bgOlymp(st){
+ skyBase(st);
+ rep(.03,1500,x=>eiffel(x+140,GY-50,140,'#8ea3c8',st));
+ rep(.08,900,x=>{const x0=x+300;R(x0,GY-160,10,128,'#d9c9a3');c.fillStyle='#e8b923';c.beginPath();c.moveTo(x0,GY-160);c.lineTo(x0+5,GY-172);c.lineTo(x0+10,GY-160);c.fill();R(x0-10,GY-34,30,8,'#bfb08c');R(x0-6,GY-42,22,8,'#cdbf9a')});
+ const cs=['#ff7eb6','#7fd1e8','#b5e48c','#ffd166','#ffffff','#1f3e8a','#e63946'];
+ rep(.4,270,(x,i)=>{
+  c.fillStyle='#5d6d8a';c.beginPath();c.moveTo(x,GY-20);c.lineTo(x+20,GY-84);c.lineTo(x+230,GY-84);c.lineTo(x+250,GY-20);c.fill();
+  for(let r=0;r<6;r++){const y=GY-80+r*10;R(x+18-r*3,y+7,214+r*6,2,'#4a5873');for(let k=0;k<52+r;k++){const hh=(i*31+r*7+k*13)%7,b=((clock*6+k+r)|0)%9===0?-2:0;R(x+20-r*3+k*4,y+b,3,5,cs[hh])}}
+ });
+ rep(.6,230,(x,i)=>{R(x,GY-96,2,80,'#ffffff');R(x+2,GY-94,14,32,['#ff7eb6','#7fd1e8','#b5e48c','#ffd166'][((i%4)+4)%4]);R(x+2,GY-80,14,3,'#ffffff')});
+ R(0,GY-16,W,12,'#ffffff');rep(1,160,x=>{label('SKATE · PARIS',x+80,GY-13,'#ff7eb6',6)});R(0,GY-4,W,4,'#1f3e8a');
+ groundBase(st,40);
+}
+function setLayer(par,sp,list,off,skip){rep(par,sp,(x,i)=>{if(h1(i,par*97+3)<skip)return;list[Math.floor(h1(i,par*53+11)*list.length)](x+off,i)})}
+function palais(x){const x0=x,y=GY-84;R(x0,y,320,84,'#ece7dc');R(x0-4,y-6,328,7,'#d7d0c2');for(let k=0;k<15;k++)R(x0+12+k*20,y+10,7,52,'#bcb3a3');R(x0,GY-14,320,4,'#d7d0c2');R(x0,GY-8,320,4,'#cfc7b8');label('PALAIS DE TOKYO',x0+160,y-5,'#8a8274',5);[['SKATE','#ff4fa3'],['ÇA ROULE','#7bd389'],['ZÉRO','#43e7ff']].forEach((g,k)=>label(g[0],x0+60+k*100,GY-30,g[1],7))}
+function arcT(x){R(x,GY-100,74,84,'#e2d6bd');R(x-3,GY-104,80,8,'#d6c9ae');c.fillStyle=sky(ST[si]);R(x+26,GY-62,22,46);c.beginPath();c.arc(x+37,GY-62,11,Math.PI,0);c.fill();R(x+6,GY-82,14,8,'#cdbf9f');R(x+54,GY-82,14,8,'#cdbf9f');R(x+36,GY-118,1,14,'#333');R(x+37,GY-118,3,5,'#1f3e8a');R(x+40,GY-118,3,5,'#fff');R(x+43,GY-118,3,5,'#e63946')}
+function notreDame(x){R(x,GY-112,26,96,'#cbbf9f');R(x+52,GY-112,26,96,'#cbbf9f');R(x+26,GY-88,26,72,'#d6cbae');R(x+38,GY-140,2,52,'#8a7f6a');c.fillStyle='#6b7fb0';c.beginPath();c.arc(x+39,GY-68,8,0,7);c.fill();for(const dx of[7,33,59])R(x+dx,GY-36,12,20,'#5a5046');R(x+2,GY-112,22,4,'#b9ad8d');R(x+54,GY-112,22,4,'#b9ad8d')}
+function pompidou(x){R(x,GY-84,130,68,'#e6e9ee');for(let k=0;k<6;k++)R(x+k*22,GY-84,2,68,'#9aa3ad');for(let k=0;k<4;k++)R(x,GY-84+k*17,130,2,'#9aa3ad');[['#2b6fd6',8],['#e63946',30],['#3aa655',52],['#ffd166',74]].forEach(([cl,dx])=>{R(x+dx,GY-92,5,76,cl);R(x+dx-3,GY-92,11,4,cl)});c.strokeStyle='#e63946';c.lineWidth=3;c.beginPath();c.moveTo(x+92,GY-18);c.lineTo(x+128,GY-80);c.stroke();label('POMPIDOU',x+65,GY-14,'#1d1d1d',5)}
+function cafe(x){for(let k=0;k<96;k+=8){R(x+k,GY-46,4,7,'#b23a48');R(x+k+4,GY-46,4,7,'#fff')}R(x,GY-48,96,2,'#7a1f2a');label('CAFÉ',x+48,GY-58,'#1d1d1d',7);for(const dx of[8,40,72]){R(x+dx+4,GY-14,12,2,'#c9a25a');R(x+dx+9,GY-12,2,12,'#333');R(x+dx,GY-12,2,12,'#7a5a3a');R(x+dx+18,GY-12,2,12,'#7a5a3a')}R(x+44,GY-24,6,10,'#22336b');R(x+44,GY-29,5,5,'#f2c29b');R(x+43,GY-31,7,2,'#111');R(x+52,GY-17,3,3,'#fff')}
+function bouquinistes(x){for(let k=0;k<3;k++){const bx=x+k*30;R(bx,GY-20,26,10,'#2f6b4f');R(bx,GY-30,26,4,'#3a7d5c');for(let j=0;j<5;j++)R(bx+2+j*5,GY-26,3,6,['#e63946','#ffd166','#2b6fd6','#f4f1de','#7b3fa0'][(j+k)%5]);R(bx+11,GY-10,4,10,'#2f6b4f')}}
+function morris(x){R(x,GY-46,16,46,'#2f6b4f');R(x+1,GY-40,14,28,'#f4f1de');R(x+2,GY-38,12,10,'#e63946');R(x+2,GY-26,12,10,'#ffd166');R(x-1,GY-50,18,4,'#2f6b4f');R(x+5,GY-55,6,5,'#2f6b4f')}
+function citeRadieuse(x){R(x,GY-118,160,82,'#e8e4da');for(let k=0;k<6;k++)R(x+8+k*28,GY-36,6,36,'#cfc8b8');const cl=['#e63946','#ffd166','#3aa655','#2b6fd6'];for(let r=0;r<7;r++)for(let k=0;k<14;k++)R(x+4+k*11,GY-114+r*11,7,7,(r*3+k)%5===0?cl[(r+k)%4]:'#b9b2a4')}
+function mucem(x){R(x,GY-72,110,56,'#3e4349');for(let r=0;r<7;r++)for(let k=0;k<13;k++)if((r+k)%2)R(x+3+k*8,GY-68+r*8,4,4,'#5c6168');R(x+110,GY-60,70,3,'#3e4349');label('MUCEM',x+55,GY-12,'#3e4349',6)}
+function wheel(x){const cx=x+50,cy=GY-78;R(cx-20,GY-32,4,32,'#ddd');R(cx+16,GY-32,4,32,'#ddd');c.strokeStyle='#f4f1de';c.lineWidth=2;c.beginPath();c.arc(cx,cy,42,0,7);c.stroke();for(let k=0;k<8;k++){const a=clock*.3+k*Math.PI/4;c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+Math.cos(a)*42,cy+Math.sin(a)*42);c.stroke();R(cx+Math.cos(a)*42-3,cy+Math.sin(a)*42,7,6,['#e63946','#ffd166','#2b6fd6','#3aa655'][k%4])}}
+function velodrome(x){R(x,GY-56,210,40,'#eef3f7');c.strokeStyle='#ffffff';c.lineWidth=3;for(let k=0;k<4;k++){c.beginPath();c.arc(x+26+k*52,GY-56,26,Math.PI,0);c.stroke()}for(let k=0;k<20;k++)R(x+6+k*10,GY-46,6,22,k%2?'#2f9bd6':'#dbe6ee');label('ALLEZ !',x+105,GY-30,'#1f3e8a',8)}
+function vieuxNice(x){const cl=['#e8a958','#d9735b','#f2c76e','#c95f4a'];for(let k=0;k<4;k++){const hh=34+(k*7)%14,bx=x+k*24,by=GY-82-hh;R(bx,by,24,hh,cl[k]);R(bx,by-4,24,4,'#b5562f');for(let r=0;r<3;r++){R(bx+5,by+4+r*10,4,6,'#3a7d5c');R(bx+15,by+4+r*10,4,6,'#3a7d5c')}}}
+function colline(x){c.fillStyle='#6f9a5a';c.beginPath();c.moveTo(x,GY-82);c.quadraticCurveTo(x+70,GY-160,x+150,GY-82);c.fill();R(x+70,GY-124,6,40,'#e8f6ff');R(x+64,GY-136,18,10,'#cfc6b4')}
+function carnival(x){R(x,GY-26,90,14,'#7b3fa0');R(x+8,GY-12,8,8,'#333');R(x+74,GY-12,8,8,'#333');c.fillStyle='#f2c29b';c.beginPath();c.arc(x+45,GY-56,24,0,7);c.fill();R(x+30,GY-86,30,8,'#e8b923');for(let k=0;k<4;k++)R(x+31+k*8,GY-92,4,6,'#e8b923');R(x+36,GY-62,5,5,'#1d1433');R(x+50,GY-62,5,5,'#1d1433');R(x+37,GY-46+Math.round(Math.sin(clock*3)),16,3,'#e63946');R(x+24,GY-52,6,6,'#e88aa6');R(x+60,GY-52,6,6,'#e88aa6');label('CARNAVAL',x+45,GY-22,'#ffd166',5)}
+function chairsRow(x){for(let k=0;k<5;k++){const cx=x+k*16;R(cx,GY-8,10,2,'#2f6fd6');R(cx+8,GY-15,2,9);R(cx,GY-6,1,6);R(cx+8,GY-6,1,6)}}
+function orangerie(x){R(x,GY-62,190,42,'#efe3c8');R(x,GY-64,190,3,'#d4a72c');for(let k=0;k<9;k++){R(x+8+k*20,GY-54,12,26,'#7b8fb0');c.fillStyle='#7b8fb0';c.beginPath();c.arc(x+14+k*20,GY-54,6,Math.PI,0);c.fill()}for(let k=0;k<5;k++){const tx=x+10+k*40;R(tx,GY-16,10,10,'#f4f1de');R(tx+4,GY-22,2,6,'#6b4a2a');c.fillStyle='#3f7d3a';c.beginPath();c.arc(tx+5,GY-28,8,0,7);c.fill();R(tx+2,GY-31,2,2,'#ff9f1c');R(tx+7,GY-26,2,2,'#ff9f1c')}}
+function hameau(x){R(x,GY-48,64,32,'#e8dcc4');for(let k=0;k<64;k+=12)R(x+k,GY-48,2,32,'#7a5a3a');R(x,GY-36,64,2,'#7a5a3a');c.fillStyle='#b08a4a';c.beginPath();c.moveTo(x-6,GY-48);c.lineTo(x+32,GY-74);c.lineTo(x+70,GY-48);c.fill();R(x+26,GY-32,12,16,'#5a3d2a');R(x+8,GY-44,10,8,'#7b8fb0');R(x+46,GY-44,10,8,'#7b8fb0');R(x+50,GY-80,6,14,'#a0886a')}
+function apollo(x){c.fillStyle='#6fa8c9';c.beginPath();c.ellipse(x+60,GY-22,60,7,0,0,7);c.fill();const g='#c9a227';R(x+40,GY-40,40,14,g);R(x+30,GY-50,10,14,g);R(x+80,GY-50,10,14,g);R(x+56,GY-58,8,18,g);R(x+57,GY-63,6,5,g);for(let k=0;k<4;k++){const hh=16+Math.sin(clock*5+k)*5;R(x+20+k*27,GY-24-hh,2,hh,'#bfe6ff')}}
+function peacock(x){c.fillStyle='#2f8a6a';c.beginPath();c.arc(x,GY-10,14,Math.PI*.5,Math.PI*1.5);c.fill();for(let k=0;k<5;k++)R(x-11+((k*3)%6),GY-21+k*4,2,2,'#ffd166');R(x,GY-10,8,6,'#2b6fd6');R(x+6,GY-17,2,8);R(x+6,GY-19,3,3);R(x+2,GY-4,1,4,'#c9a25a');R(x+5,GY-4,1,4)}
+function posterM(x,i){const x0=x,y=60,v=((i%4)+4)%4;R(x0,y,58,44,'#2b2b2b');
+ if(v===0){R(x0+2,y+2,54,40,'#f4f1de');R(x0+2,y+2,54,4,'#e63946');label("JUSQU'ICI",x0+29,y+12,'#111',5);label('TOUT VA',x0+29,y+21,'#111',5);label('BIEN',x0+29,y+30,'#111',5)}
+ else if(v===1){R(x0+2,y+2,54,40,'#f4f1de');c.strokeStyle='#e63946';c.lineWidth=3;c.beginPath();c.arc(x0+29,y+20,12,0,7);c.stroke();R(x0+20,y+20,18,2,'#111');R(x0+22,y+22,2,2);R(x0+34,y+22,2,2);c.beginPath();c.moveTo(x0+20,y+11);c.lineTo(x0+38,y+29);c.stroke();label('INTERDIT',x0+29,y+35,'#111',4)}
+ else if(v===2){R(x0+2,y+2,54,40,'#2f6b4f');label('LE FABULEUX',x0+29,y+12,'#ffd166',4);label('DESTIN',x0+29,y+22,'#ffd166',6);R(x0+22,y+32,14,6,'#e63946')}
+ else{R(x0+2,y+2,54,40,'#ffd166');c.save();c.translate(x0+29,y+18);c.rotate(-.3);R(-18,-3,36,6,'#d9a54a');for(let k=-12;k<14;k+=6)R(k,-3,3,1,'#a8742a');c.restore();label('TRADITION',x0+29,y+32,'#7a1f2a',5)}}
+function metroMap(x){R(x,60,80,46,'#2b2b2b');R(x+2,62,76,42,'#f4f1de');c.lineWidth=2;[['#ffcd00',[[6,72],[30,72],[50,92],[74,92]]],['#e63946',[[6,98],[30,82],[74,82]]],['#3aa655',[[22,66],[22,102]]],['#2b6fd6',[[10,88],[70,68]]],['#9b59b6',[[46,66],[60,102]]]].forEach(([cl,pts])=>{c.strokeStyle=cl;c.beginPath();pts.forEach(([px,py],k)=>k?c.lineTo(x+px,py):c.moveTo(x+px,py));c.stroke()});[[22,72],[30,82],[50,92],[22,88]].forEach(([px,py])=>R(x+px-2,py-2,4,4,'#fff'))}
+function mosaic(x){R(x,60,90,40,'#b87333');R(x+2,62,86,36,'#c98a4a');for(let k=0;k<8;k++){R(x+6+k*11,64,3,3,'#8a5523');R(x+6+k*11,93,3,3,'#8a5523')}label('ARTS ET',x+45,72,'#5a3311',6);label('MÉTIERS',x+45,82,'#5a3311',6)}
+function photomaton(x){R(x,GY-44,26,44,'#d9d0c0');R(x,GY-44,26,6,'#e63946');label('PHOTO',x+13,GY-43,'#fff',4);R(x+3,GY-36,12,32,'#b23a48');for(let k=0;k<12;k+=3)R(x+3+k,GY-36,1,32,'#7a1f2a');R(x+18,GY-30,6,8,'#2b2b2b');R(x+18,GY-18,6,3,'#ffd166')}
+function vending(x){R(x,GY-38,22,38,'#2b5fb3');R(x+2,GY-34,14,22,'#bfe6ff');for(let r=0;r<3;r++)for(let k=0;k<3;k++)R(x+3+k*5,GY-32+r*7,3,4,['#e63946','#ffd166','#3aa655'][(r+k)%3]);R(x+17,GY-30,3,8,'#ddd');R(x+4,GY-8,14,3,'#1d1d1d')}
+function spectators(x){for(let k=0;k<4;k++){const px=x+k*14,sh=['#e63946','#2f6fd6','#ffd166','#3aa655'][k];R(px,GY-12,6,8,sh);R(px+1,GY-17,5,5,'#d9a07a');R(px,GY-18,6,2,k%2?'#111':'#e9e2d6');R(px-2,GY-4,10,2,'#e76f51');R(px,GY-2,2,2,'#f4f1de');R(px+5,GY-2,2,2,'#f4f1de')}}
+function busker(x){const b=GY;R(x,b-10,2,10,'#1d1d1d');R(x+4,b-10,2,10);for(let k=0;k<8;k++)R(x-1,b-18+k,8,1,k%2?'#22336b':'#f4f1de');R(x,b-24,6,6,'#f2c29b');R(x-1,b-26,8,2,'#1d1d1d');R(x+2,b-27,1,1);
+ const w=6+Math.round(Math.sin(clock*5)*3);R(x+3-w/2,b-17,w,7,'#b23a48');for(let k=0;k<w;k+=2)R(x+3-w/2+k,b-17,1,7,'#7a1f2a');
+ const ny=(clock*18)%14;R(x+11,b-30-ny,2,2,'#1d1d1d');R(x+12,b-34-ny,1,4);R(x+8,b-6,8,4,'#6b4a2a');R(x+9,b-6,6,1,'#c9a25a')}
+function stand(x,txtS,col){R(x,GY-16,34,12,'#f4f1de');for(let k=0;k<36;k+=6){R(x-1+k,GY-24,3,6,col);R(x+2+k,GY-24,3,6,'#ffffff')}R(x+2,GY-4,4,4,'#333');R(x+28,GY-4,4,4,'#333');R(x+15,GY-18,2,2,'#e9c46a');label(txtS,x+17,GY-13,col,5)}
+function moulin(x){R(x,GY-58,72,42,'#b8242c');for(let k=0;k<12;k++)R(x+4+k*6,GY-56+(((clock*4|0)+k)%2),2,2,'#ffd166');label('MOULIN ROUGE',x+36,GY-46,'#ffd166',5);
+ R(x+24,GY-86,24,28,'#8c1c22');c.save();c.translate(x+36,GY-82);c.rotate(clock*.8);for(let k=0;k<4;k++){c.rotate(Math.PI/2);R(0,-2,26,4,'#e9c46a');R(4,-1,20,2,'#8c1c22')}c.restore();R(x+34,GY-84,4,4,'#3a1d16')}
+function louvre(x){c.fillStyle='#a9cbe0';c.beginPath();c.moveTo(x,GY-16);c.lineTo(x+42,GY-62);c.lineTo(x+84,GY-16);c.fill();c.strokeStyle='#7fa6bf';c.lineWidth=1;for(let k=1;k<6;k++){c.beginPath();c.moveTo(x+k*7,GY-16-k*7.6);c.lineTo(x+84-k*7,GY-16-k*7.6);c.stroke()}R(x-10,GY-16,104,4,'#d8cfbf')}
+function boat(x,i){const y=GY-70+Math.round(Math.sin(clock*1.5+i)*1);R(x,y,26,4,'#ffffff');R(x+2,y+4,22,2,'#1f3e8a');R(x+12,y-26,1,26,'#333');c.fillStyle=i%2?'#ffffff':'#ff9f1c';c.beginPath();c.moveTo(x+13,y-24);c.lineTo(x+13,y-2);c.lineTo(x+26,y-2);c.fill()}
+function petanque(x){R(x,GY-10,2,10,'#3a3d44');R(x+3,GY-10,2,10);R(x-1,GY-19,7,9,'#f4f1de');R(x,GY-24,5,5,'#d9a07a');R(x-1,GY-26,7,2,'#1d1d1d');R(x+5,GY-17,5,2,'#d9a07a');
+ const p=(clock*.7)%1,bx=x+10+p*40,by=GY-14-Math.sin(p*Math.PI)*14;R(bx,by,3,3,'#9aa0a6');
+ R(x+46,GY-3,3,3,'#9aa0a6');R(x+52,GY-3,3,3,'#9aa0a6');R(x+49,GY-2,2,2,'#e63946');R(x+60,GY-16,6,16,'#5b4a3a');R(x+60,GY-21,6,5,'#d9a07a');R(x+59,GY-22,8,2,'#f4f1de')}
+function negresco(x){const b=GY-82;R(x,b-44,74,44,'#f6efe6');for(let r=0;r<4;r++)for(let k=0;k<6;k++)R(x+6+k*9,b-40+r*10,4,5,'#8fb6cf');c.fillStyle='#e88aa6';c.beginPath();c.ellipse(x+60,b-44,14,16,0,Math.PI,Math.PI*2);c.fill();R(x+59,b-66,2,7,'#e88aa6');R(x+46,b-44,28,3,'#e88aa6')}
+function iLoveNice(x){R(x-4,GY-62,112,26,'rgba(255,255,255,.85)');label('I',x+8,GY-58,'#2f6fd6',16);c.fillStyle='#e63946';c.beginPath();c.arc(x+26,GY-52,5,Math.PI,0);c.arc(x+36,GY-52,5,Math.PI,0);c.lineTo(x+31,GY-40);c.closePath();c.fill();label('NICE',x+72,GY-58,'#2f6fd6',16)}
+function gate(x){R(x,GY-44,200,3,'#d4a72c');R(x,GY-20,200,2,'#d4a72c');for(let k=0;k<200;k+=6){R(x+k,GY-46,2,30,'#1d1d1d');R(x+k,GY-49,2,3,'#d4a72c')}c.fillStyle='#e8b923';c.beginPath();c.arc(x+100,GY-58,9,0,7);c.fill();for(let k=0;k<8;k++){const a=k*Math.PI/4;R(x+100+Math.cos(a)*12-1,GY-58+Math.sin(a)*12-1,3,3,'#e8b923')}}
+function equestrian(x){R(x,GY-62,26,24,'#d8d0c0');R(x-2,GY-64,30,3,'#e8e0cc');const g='#c9a227';R(x,GY-80,22,9,g);R(x+18,GY-88,6,10,g);R(x+22,GY-88,5,4,g);R(x+2,GY-71,2,7,g);R(x+17,GY-71,2,7,g);R(x-2,GY-80,3,8,g);R(x+8,GY-94,6,14,g);R(x+8,GY-99,5,5,g);R(x+6,GY-101,9,2,g)}
+function guimard(x,y){c.strokeStyle='#2f6b4f';c.lineWidth=3;c.beginPath();c.moveTo(x,y+60);c.lineTo(x,y+14);c.quadraticCurveTo(x+46,y-8,x+92,y+14);c.lineTo(x+92,y+60);c.stroke();R(x+8,y+8,76,12,'#e8d9a8');label('METROPOLITAIN',x+46,y+11,'#2f6b4f',5);R(x-3,y+10,6,6,'#ff9f1c');R(x+89,y+10,6,6,'#ff9f1c')}
+const BG={paris:bgParis,mars:bgMars,nice:bgNice,chateau:bgChateau,metro:bgMetro,olymp:bgOlymp};
+
+/* ---------- obstacles ---------- */
+function drawSolid(o,sx){
+ const b=GY;
+ switch(o.s){
+  case'potelet':R(sx,b-13,6,13,'#111');R(sx+1,b-12,4,12,'#4a2f22');R(sx,b-16,6,4,'#111');R(sx+1,b-15,4,2,'#4a2f22');R(sx+1,b-9,4,2,'#e8c26a');break;
+  case'cone':for(let i=0;i<11;i++){const w=2+Math.round(i*.55);R(sx+4-(w>>1),b-12+i,w,1,i===4||i===5?'#fff':'#ff7a1a')}R(sx-1,b-2,10,2,'#c2410c');break;
+  case'chair':R(sx,b-8,10,2,'#2f6fd6');R(sx+8,b-15,2,9);R(sx,b-6,1,6);R(sx+8,b-6,1,6);R(sx+1,b-11,7,1);break;
+  case'topiary':for(let i=0;i<12;i++){const w=2+i*.7|0;R(sx+5-(w>>1),b-16+i,w,1,i%3?'#2f6b2e':'#58a04f')}R(sx+2,b-4,6,4,'#b5562f');break;
+  case'portique':R(sx,b-14,10,14,'#9aa0a6');R(sx,b-14,10,2,'#3a3d44');R(sx+7,b-12,1,1,'#7bd389');for(let k=0;k<3;k++)R(sx+10,b-10+k*3,4,1,'#c9d1d9');break;
+  case'trott':R(sx,b-4,14,2,'#2b2d42');R(sx,b-2,3,2,'#111');R(sx+12,b-2,3,2,'#111');R(sx+12,b-18,2,15,'#2b2d42');R(sx+9,b-18,7,1);R(sx+12,b-14,2,3,'#7bd389');break;
+  case'mime':R(sx+1,b-9,2,9,'#111');R(sx+5,b-9,2,9);for(let k=0;k<8;k++)R(sx,b-17+k,8,1,k%2?'#111':'#f4f1de');R(sx+1,b-22,6,5,'#fbfbf8');R(sx,b-24,8,2,'#111');R(sx+5,b-20,1,1,'#111');R(sx-2,b-18,2,6,'#fbfbf8');R(sx+8,b-26,2,10,'#111');R(sx+8,b-28,3,3,'#fbfbf8');break;
+  case'bin':R(sx,b-16,12,16,'#2e6b4f');R(sx-1,b-18,14,3,'#245541');R(sx+3,b-12,6,1,'#5fa07f');break;
+  case'pot':R(sx+1,b-7,10,7,'#b5562f');R(sx+5,b-13,2,6,'#7a5a3a');c.fillStyle='#2f7d4a';R(sx-1,b-19,6,3);R(sx+6,b-20,7,3);R(sx+3,b-17,6,3);break;
+  case'urn':R(sx+3,b-3,6,3,'#bdb4a2');R(sx+1,b-12,10,9,'#cfc6b4');R(sx,b-15,12,3,'#e0d8c6');R(sx+4,b-18,4,3,'#58a04f');break;
+  case'jardiniere':R(sx,b-12,30,12,'#7a5a3a');for(let k=6;k<30;k+=8)R(sx+k,b-12,1,12,'#5a3d2a');R(sx+1,b-16,28,4,'#3f7d3a');for(let k=0;k<7;k++)R(sx+2+k*4,b-18+(k%2),2,2,k%2?'#e63946':'#ffd166');break;
+  case'benne':R(sx,b-16,28,14,'#2e6b4f');R(sx-1,b-18,30,3,'#245541');R(sx+2,b-2,4,2,'#111');R(sx+22,b-2,4,2,'#111');label('TAG',sx+14,b-12,'#ff4fa3',5);break;
+  case'palmbox':R(sx,b-10,26,10,'#e0c9b0');R(sx,b-10,26,2,'#f0dcc8');R(sx+12,b-16,2,6,'#7a5a3a');c.fillStyle='#2f7d4a';R(sx+3,b-19,10,3);R(sx+13,b-20,10,3);R(sx+8,b-18,10,3);break;
+  case'hedge':R(sx,b-18,30,18,'#3f7d3a');R(sx,b-18,30,3,'#58a04f');R(sx+2,b-4,26,4,'#2f6b2e');break;
+  case'barrier':R(sx,b-14,26,5,'#ffd166');for(let k=0;k<26;k+=6)R(sx+k,b-14,3,5,'#1d1d1d');R(sx+2,b-9,2,9,'#777');R(sx+22,b-9,2,9,'#777');break;
+  case'valise':R(sx,b-10,12,10,'#7a3b2e');R(sx+4,b-12,4,2,'#3a1d16');R(sx,b-6,12,1,'#5a2a20');break;
+  case'clochard':
+   R(sx-2,b-3,6,3,'#c9a46b');label('MERCI',sx+1,b-3,'#3a2a1a',3,'left');
+   R(sx+3,b-4,11,3,'#4a3c2e');R(sx+12,b-3,3,3,'#2b2b2b');
+   R(sx+2,b-14,6,10,'#5b4a3a');R(sx+2,b-19,6,5,'#d9a07a');R(sx+2,b-16,6,3,'#9a9a9a');R(sx+2,b-21,6,2,'#2f3640');
+   R(sx+8,b-13,3,2,'#5b4a3a');R(sx+10,b-19,2,6,'#1f4d2b');R(sx+10,b-20,2,1,'#c9a25a');break;
+ }
+}
+function drawObj(o){
+ const st=ST[si],sk=st.sk,sx=rd(o.x-cam);if(sx>W+10||sx+o.w+90<-10)return;
+ switch(o.k){
+  case'ob':drawSolid(o,sx);break;
+  case'bench':if(o.h2!=null){const y1=GY-o.h,y2=GY-o.h2;c.fillStyle=si===1||si===5?'#9ea3a8':'#cfc7b8';c.beginPath();c.moveTo(sx,y1);c.lineTo(sx+o.w,y2);c.lineTo(sx+o.w,GY);c.lineTo(sx,GY);c.fill();c.strokeStyle='#e8e2d6';c.lineWidth=2;c.beginPath();c.moveTo(sx,y1);c.lineTo(sx+o.w,y2);c.stroke();break}
+   else if(o.skin==='picnic'){const y=GY-o.h;R(sx,y,o.w,3,'#a0703f');R(sx+4,y+3,3,o.h-3,'#7a5530');R(sx+o.w-7,y+3,3,o.h-3,'#7a5530');R(sx-6,GY-8,o.w+12,2,'#a0703f');R(sx+20,y-12,2,12,'#ddd');c.fillStyle=['#e63946','#2f6fd6','#ff9f1c'][(o.x|0)%3];c.beginPath();c.arc(sx+21,y-12,12,Math.PI,0);c.fill();break}
+   else if(o.skin==='chairs'){const y=GY-o.h;R(sx,y,o.w,3,'#2f6fd6');for(let q=0;q<o.w;q+=16){R(sx+q+12,y-8,2,8,'#2f6fd6');R(sx+q+1,y+3,1,o.h-3,'#1f4fa6');R(sx+q+12,y+3,1,o.h-3,'#1f4fa6')}break}
+   else if(o.skin==='park'){const y=GY-o.h;R(sx,y,o.w,o.h,'#9ea3a8');R(sx,y,o.w,2,'#e1e6ea');R(sx,y+2,o.w,1,'#6b7075');label('PRADO',sx+o.w/2,y+6,'#ff4fa3',5);break}
+  {
+   const h=o.h,y=GY-h;
+   if(sk.ledge==='marble'){R(sx,y,o.w,h,'#d6d0c4');R(sx,y,o.w,2,'#f4f1ea');c.fillStyle='#b9b2a4';for(let x=8;x<o.w;x+=19)c.fillRect(sx+x,y+3+(x%5),6,1)}
+   else if(sk.ledge==='concrete'){R(sx,y,o.w,h,'#9ea3a8');R(sx,y,o.w,2,'#e1e6ea');R(sx,y+2,o.w,1,'#6b7075')}
+   else if(sk.ledge==='bench'){R(sx,y,o.w,3,'#a0703f');R(sx,y+3,o.w,1,'#7a5530');for(let x=2;x<o.w;x+=20)R(sx+x,y+4,3,h-4,'#2f6fd6')}
+   else if(sk.ledge==='balust'){R(sx,y,o.w,3,'#e8e0cc');R(sx,GY-3,o.w,3,'#d4cbb5');for(let x=2;x<o.w-2;x+=6){R(sx+x,y+3,3,h-6,'#d4cbb5');R(sx+x-1,y+6,5,3)}}
+   else{R(sx,y+4,o.w,h-4,'#3a3d44');const cs=['#e63946','#f4a261','#2a9d8f','#e9c46a'];for(let x=0;x<o.w-2;x+=10)R(sx+x,y,9,5,cs[(x/10|0)%4])}
+   break}
+  case'rail':if(o.h2!=null){const col=sk.rail,y1=GY-o.h,y2=GY-o.h2;c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=2;c.beginPath();c.moveTo(sx+3,y1);c.lineTo(sx+3,y1+20);c.moveTo(sx+o.w-3,y2);c.lineTo(sx+o.w-3,GY);c.moveTo(sx+o.w/2,(y1+y2)/2);c.lineTo(sx+o.w/2,(y1+y2)/2+18);c.stroke();c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(sx,y1);c.lineTo(sx+o.w,y2);c.stroke();break}
+  {const col=sk.rail;c.fillStyle='rgba(0,0,0,.35)';for(let x=sx+2;x<=sx+o.w-2;x+=42)c.fillRect(x,GY-o.h,2,o.h);c.fillRect(sx+o.w-2,GY-o.h,2,o.h);R(sx,GY-o.h,o.w,2,col);R(sx,GY-o.h+2,o.w,1,'rgba(0,0,0,.3)');break}
+  case'qp':{const M=si===1||si===5?['#b8bec4','#e9eef2']:['#b86f3c','#e9a966'];c.fillStyle=M[0];c.beginPath();c.moveTo(sx,GY);for(let q=0;q<=12;q++){const u=q/12;c.lineTo(sx+o.w*u,GY-o.h*curveF(u))}c.lineTo(sx+o.w+14,GY-o.h);c.lineTo(sx+o.w+14,GY);c.fill();
+   c.strokeStyle=M[1];c.lineWidth=2;c.beginPath();for(let q=0;q<=12;q++){const u=q/12;q?c.lineTo(sx+o.w*u,GY-o.h*curveF(u)):c.moveTo(sx,GY-1)}c.stroke();R(sx+o.w-2,GY-o.h-2,5,3,'#dfe6ec');R(sx+o.w,GY-o.h,14,2,M[1]);break}
+  case'kick':case'mega':{
+   c.fillStyle=sk.ramp;c.beginPath();c.moveTo(sx,GY);c.lineTo(sx+o.w,GY-o.h);c.lineTo(sx+o.w,GY);c.fill();
+   c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=2;c.beginPath();c.moveTo(sx,GY-1);c.lineTo(sx+o.w,GY-o.h);c.stroke();
+   R(sx+o.w-3,GY-o.h,3,o.h,'rgba(0,0,0,.3)');if(o.k==='mega')for(let x=sx+16;x<sx+o.w;x+=16)c.fillRect(x,GY-o.h*(x-sx)/o.w,2,o.h*(x-sx)/o.w);
+   break}
+  case'plat':if(o.pyr){const top=GY-o.h,M=si===1||si===5?['#e1e6ea','#aeb3b8']:si===0?['#efe9de','#bdb3a3']:si===2?['#f6e3cf','#d8b89a']:si===3?['#f2ece0','#d6ccb8']:['#9aa0a8','#5b5f66'];
+   c.fillStyle=M[1];c.beginPath();c.moveTo(sx,GY);if(o.ru)c.lineTo(sx+o.ru,top);else c.lineTo(sx,top);
+   if(o.curve){for(let q=0;q<=10;q++){const v=1-q/10;c.lineTo(sx+o.w-o.rdn*v,GY-o.h*curveF(v))}}else{c.lineTo(sx+o.w-o.rdn,top);c.lineTo(sx+o.w,GY)}c.fill();
+   R(sx+(o.ru||0),top,o.w-(o.ru||0)-o.rdn,2,M[0]);if(o.curve)R(sx-1,top-2,4,3,'#cfd6dc');break}
+  {const top=GY-o.h,ru=o.ru,fl=o.w-ru,M=[['#efe9de','#bdb3a3'],['#e1e6ea','#9ea3a8'],['#f6e3cf','#d8b89a'],['#f2ece0','#d6ccb8'],['#9aa0a8','#5b5f66'],['#e1e6ea','#9ea3a8']][si];
+   c.fillStyle=M[1];c.beginPath();c.moveTo(sx,GY);c.lineTo(sx+ru,top);c.lineTo(sx+o.w,top);c.lineTo(sx+o.w,GY);c.fill();
+   c.strokeStyle=M[0];c.lineWidth=2;c.beginPath();c.moveTo(sx,GY-1);c.lineTo(sx+ru,top+1);c.lineTo(sx+o.w,top+1);c.stroke();
+   c.fillStyle='rgba(0,0,0,.08)';for(let yy=top+7;yy<GY;yy+=7)c.fillRect(rd(sx+ru),rd(yy),rd(fl),1);
+   if(o.esc){c.save();c.beginPath();c.moveTo(sx,GY);c.lineTo(sx+ru,top);c.lineTo(sx+ru,GY);c.closePath();c.clip();R(sx,top,ru,o.h,'#3a3d44');const off=(clock*30)%8;for(let q=-8;q<ru;q+=8)R(sx+q+off,top,2,o.h,'#6b6f78');c.restore();c.strokeStyle='#111';c.lineWidth=3;c.beginPath();c.moveTo(sx-4,GY-12);c.lineTo(sx+ru-4,top-12);c.lineTo(sx+ru+10,top-12);c.stroke()}
+   const n=Math.max(2,Math.round(o.h/6)),sh=o.h/n,sw=o.h*1.6/n;for(let q=0;q<n;q++){R(sx+o.w+q*sw,top+q*sh,sw+1,o.h-q*sh,M[1]);R(sx+o.w+q*sw,top+q*sh,sw+1,2,M[0])}
+   break}
+  case'gap':{
+   const gc=[['#3d6e8f','#d8cfbf'],['#5b6066','#e1e6ea'],['#e0c9b0','#f0dcc8'],['#6fa8c9','#e8e0cc'],['#0d0e10','#e8c547'],['#5b6066','#ff7eb6']][si];
+   R(sx,GY,o.w,H-GY,gc[0]);R(sx-2,GY,3,H-GY,gc[1]);R(sx+o.w-1,GY,3,H-GY,gc[1]);
+   if(si===0||si===3){c.fillStyle='rgba(255,255,255,.45)';for(let k=0;k<4;k++)c.fillRect(sx+4+((clock*20+k*23)%Math.max(8,o.w-14))|0,GY+6+k*7,8,1)}
+   else if(si===2)for(let k=0;k*8<o.w;k++)R(sx+k*8,GY+4+k*5,8,2,'#c9ad90');
+   else if(si===4){R(sx,GY+18,o.w,2,'#8a9099');R(sx,GY+26,o.w,2,'#8a9099')}
+   else{c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.arc(sx+o.w/2,GY,o.w/2,0,Math.PI);c.fill()}
+   if(o.bush)for(let k=2;k<o.w-6;k+=9){R(sx+k,GY+2+(k*7)%5,10,10,'#3f7d3a');R(sx+k+2,GY+2+(k*7)%5,5,2,'#58a04f')}
+   break}
+  case'bag':{const y=Math.round(o.y+Math.sin(clock*4+o.x)*2);c.save();c.translate(sx+8,y+3);c.rotate(-.35);R(-9,-2,18,5,'#7a4a1a');R(-8,-2,16,4,'#d9a54a');for(let k=-5;k<7;k+=4)R(k,-2,2,1,'#a8742a');R(-8,-2,16,1,'#f0c878');c.restore();if((clock*6|0)%3===0)R(sx+14,y-4,1,1,'#fff');break}
+  case'tape':{const y=Math.round(o.y+Math.sin(cam/20+o.x)*2);R(sx,y,9,6,st.acc);R(sx+2,y+2,5,2,'#1d1433');R(sx+1,y,1,1,'#fff');break}
+  case'letter':{const y=Math.round(o.y+Math.sin(clock*5)*3);R(sx-1,y-1,12,12,'#1d1433');R(sx,y,10,10,st.acc);label(o.ch,sx+5,y+1,'#1d1433',8);break}
+  case'bird':{
+   const y=Math.round(o.y),f=o.fly&&(clock*14|0)%2;
+   if(o.g){R(sx,y,5,2,'#ffffff');R(sx-3,y-(f?2:-1),3,1,'#9aa0a6');R(sx+5,y-(f?2:-1),3,1,'#9aa0a6');R(sx+5,y,1,1,'#ffb000')}
+   else{R(sx,y-3,4,3,'#8a8f99');R(sx+3,y-5,2,2,'#6b7078');R(sx+5,y-4,1,1,'#e0a030');if(o.fly){R(sx,y-(f?6:2),4,1,'#9aa0aa')}}
+   break}
+ }
+}
+function drawP(){
+ const st=ST[si],ft=FIT[st.fit],sx=PX,fy=rd(P.y);
+ const base=P.grind?GY-P.grind.h:surf(cam+PX)[0],hg=Math.max(0,base-fy),sw=Math.max(4,16-hg/7)|0;
+ R(sx-(sw>>1),P.bail>0?GY:base,sw,2,'rgba(0,0,0,.3)');
+ if(P.bail>0){const bx=sx+P.bx*70,a=P.bx*14;R(bx-8,GY-3-Math.abs(Math.sin(a))*6,16,2+(Math.abs(Math.cos(a))*2|0),'#e76f51')}
+ if(P.spec>0&&P.bail<=0){c.globalAlpha=.25+.15*Math.sin(clock*12);R(sx-10,fy-34,20,34,st.acc);c.globalAlpha=1}
+ c.save();c.translate(sx,fy);if(CH.tiny)c.scale(.55,.55);
+ if(P.bail>0)c.rotate(-Math.min(1,P.bx/.25)*1.45);
+ else if(P.ramp&&!P.air){const r_=P.ramp,wx_=cam+PX;if(r_.k==='qp'){const u=Math.min(.95,(wx_-r_.x)/r_.w);c.rotate(-Math.min(1.1,Math.atan(r_.h/r_.w*u/Math.sqrt(1-u*u))))}else if(r_.k!=='plat')c.rotate(-Math.atan2(r_.h,r_.w));else if(r_.rdn&&wx_>r_.x+r_.w-r_.rdn)c.rotate(Math.atan2(r_.h,r_.rdn)*(r_.curve?.8:1));else if(r_.ru&&wx_<r_.x+r_.ru)c.rotate(-Math.atan2(r_.h,r_.ru))}
+ let sc=Math.cos(P.ang*D2R);if(Math.abs(sc)<.2)sc=sc<0?-.2:.2;c.scale(sc,1);
+ const ch=P.crouch>0?Math.round(Math.min(1,P.crouch/.4)*4):0;
+ const cr=(P.air||P.grind||P.man?3:0)+ch,hip=-13+cr;
+ let by=-4,feet=-4,bw=18,bh=2,bc='#e76f51',flat=true,tilt=0,imp=null,wTop=false,hx=null,arms='down';
+ if(P.trick){
+  const p=Math.min(1,P.trick.t/P.trick.d),n=P.trick.cnt,a=p*Math.PI*2*n,k=P.trick.k;
+  by=2-Math.round(Math.sin(p*Math.PI)*6);feet=-9;flat=false;arms='up';
+  if(k==='imp')imp=a;
+  else{bh=1+Math.round(Math.abs(Math.sin(a))*4);bc=Math.cos(a)>0?'#e76f51':'#2a2a2a';if(k==='tre')bw=Math.max(4,Math.round(18*Math.abs(Math.cos(p*Math.PI*n))))}
+ }else if(P.grab){by=-8;feet=-8;hx={indy:1,nose:6,tail:-7}[P.grab.k]}
+ else if(P.grind){arms='wide';if(P.gt==='board')bw=8;else if(P.gt==='dark'){bc='#2a2a2a';wTop=true}else if(P.gt==='nose')tilt=.32}
+ else if(P.man){arms='wide';tilt=P.man.k==='man'?-.24:.24}
+ else if(P.air)arms='up';
+ else if(ch)arms='wide';
+ const push=!P.air&&!P.grind&&!P.man&&!ch&&P.bail<=0&&stick().x>.4&&Math.sin(clock*12)>0;
+ const leg=(x,y0,y1)=>{R(x,y0,3,y1-y0,ft.pants);if(ft.shorts)R(x,y0+((y1-y0)>>1),3,(y1-y0)-((y1-y0)>>1),'#f2c29b')};
+ leg(push?-9:-5,hip,push?-1:feet);leg(2,hip,feet);
+ R(push?-10:-6,push?0:feet-1,4,1,'#f4f1de');R(2,feet-1,4,1);
+ R(-4,hip-10,8,10,ft.sh);
+ if(ft.st)for(let y=hip-9;y<hip;y+=2)R(-4,y,8,1,ft.st);
+ if(ft.band)R(-1,hip-10,2,10,ft.band);
+ R(2,hip-10,2,10,'rgba(0,0,0,.18)');
+ c.fillStyle=ft.sh;
+ if(hx!=null){R(-9,hip-9,5,2);const x0=Math.min(hx,3),x1=Math.max(hx,4);R(x0,hip-8,2,by-hip+8);if(x1>x0+2)R(x0,hip-8,x1-x0,2)}
+ else if(arms==='wide'){R(-11,hip-9,7,2);R(4,hip-9,7,2)}
+ else if(arms==='up'){R(-9,hip-11,5,2);R(4,hip-11,5,2)}
+ else{R(-7,hip-8,3,6);R(4,hip-8,3,6)}
+ if(CH.big){c.save();c.translate(0,hip-10);c.scale(2.3,2.3);c.translate(0,-(hip-10))}
+ R(-3,hip-17,7,7,'#f2c29b');R(2,hip-14,1,1,'#1d1433');
+ if(ft.glasses)R(0,hip-14,4,1,'#111');
+ c.fillStyle=ft.hc;
+ if(ft.hat==='beret'){R(-5,hip-19,10,2);R(0,hip-20,1,1)}
+ else if(ft.hat==='cap'){R(-3,hip-19,7,2);R(3,hip-18,4,1)}
+ else if(ft.hat==='wig'){R(-5,hip-20,10,3);R(-6,hip-17,3,8);R(-7,hip-13,2,3);R(-5,hip-11,3,2,'#22336b')}
+ else{R(-4,hip-19,8,3);R(-1,hip-21,2,2)}
+ if(CH.big)c.restore();
+ if(P.bail<=0){
+  c.save();
+  if(imp!=null){c.translate(-8,by);c.rotate(imp);R(0,-1,17,2,CH.bag?'#d9a54a':'#e76f51');R(0,-1,17,1,'#2a2a2a')}
+  else{
+   if(tilt){const pv=tilt<0?-7:7;c.translate(pv,by);c.rotate(tilt);c.translate(-pv,-by)}
+   R(-(bw>>1),by,bw,bh,CH.bag&&bc==='#e76f51'?'#d9a54a':bc);if(CH.bag&&bw>10){for(let q=-6;q<8;q+=5)R(q,by,2,1,'#a8742a');R(-(bw>>1)-1,by,1,bh+1,'#c08a3a');R(bw>>1,by,1,bh+1,'#c08a3a')}
+   if(flat&&bw>10){R(-(bw>>1)-1,by-1,1,1);R(bw>>1,by-1,1,1);const wy=wTop?by-2:by+bh;R(-6,wy,2,2,'#f4f1de');R(4,wy,2,2)}
+  }
+  c.restore();
+ }
+ c.restore();
+ if((P.grind||P.man)&&P.bail<=0){
+  const x=sx+16,y=fy-40;R(x,y,4,26,'rgba(0,0,0,.5)');R(x-1,y+12,6,1,'#fff');
+  R(x-1,Math.round(y+12-P.bal*12),6,3,Math.abs(P.bal)>.7?'#ff4f4f':st.acc);
+ }
+ if(P.crouch>.08&&P.bail<=0){const k=Math.min(1,P.crouch/.4);R(sx-9,fy+4,18,2,'rgba(0,0,0,.4)');R(sx-9,fy+4,18*k|0,2,k>=1?'#fff':st.acc)}
+}
+function txt(s,x,y,col,al,sz){c.font=(sz||8)+'px "Press Start 2P",monospace';c.textAlign=al||'left';c.textBaseline='top';c.fillStyle='rgba(0,0,0,.6)';c.fillText(s,x+1,y+1);c.fillStyle=col;c.fillText(s,x,y)}
+function wrapTxt(s,x,y,maxW,col,sz){c.font=sz+'px "Press Start 2P",monospace';const w=s.split(' ');let line='',ly=y;for(const word of w){const tst=line?line+' '+word:word;if(c.measureText(tst).width>maxW&&line){txt(line,x,ly,col,'center',sz);line=word;ly+=sz+5}else line=tst}if(line)txt(line,x,ly,col,'center',sz)}
+function drawHud(){
+ const st=ST[si];
+ if(mode==='end'){drawHud2();const a=Math.min(.7,endT*.6);R(0,0,W,H,'rgba(12,8,24,'+a+')');const s_=Math.min(1,endT*3);c.save();c.translate(W/2,110);c.scale(.6+.4*s_,.6+.4*s_);txt(isComp()?T().endRun:T().timeUp,0,-14,st.acc,'center',24);c.restore();
+  txt(String(score).padStart(6,'0'),W/2,128,'#fff','center',12);if(endT>1.2&&(clock*2|0)%2)txt(T().pressCont,W/2,160,'#fff','center',7);return}
+ drawHud2();
+ if(mode==='play'&&curDur!==Infinity&&tl<=10&&tl>0){const sc=Math.ceil(tl),f=tl-Math.floor(tl);c.globalAlpha=.25+.55*f;txt(String(sc),W/2,96,sc<=3?'#ff4f4f':'#fff','center',30);c.globalAlpha=1}
+}
+function drawHud2(){
+ const st=ST[si];
+ {const on=CHEATS.filter(x=>!x[2]&&CH[x[0]]).map(x=>x[1]);if(on.length)txt('CHEATS: '+on.join(' '),8,46,'#ff4fa3','left',5)}
+ R(0,0,W,3,'rgba(0,0,0,.35)');if(curDur!==Infinity)R(0,0,W*(prg()),3,st.acc);
+ txt(String(score).padStart(6,'0'),8,10,'#fff');
+ txt(T().STAGE+' '+(si+1)+'/'+ST.length+' '+T().stN[si].toUpperCase(),8,22,st.acc,'left',6);
+ R(8,32,70,5,'rgba(0,0,0,.45)');R(8,32,70*P.sp,5,P.spec>0&&(clock*8|0)%2?'#fff':'#ff4fa3');
+ txt(P.spec>0?'SPECIAL x2':'SPECIAL',82,31,P.spec>0?'#ff4fa3':'rgba(255,255,255,.7)','left',5);
+ if(gmode==='career'&&!isComp())[...'SKATE'].forEach((ch,i)=>txt(ch,W/2-26+i*12,10,stats.lets.includes(ch)?st.acc:'rgba(255,255,255,.3)','left',8));
+ if(curDur===Infinity)txt(gmode==='tut'?T().tutT+' '+Math.min(tut.i+1,TUTK.length)+'/'+TUTK.length:T().freeT,W-44,10,st.acc,'right',7);
+ else{const s=Math.max(0,Math.ceil(tl));txt((s/60|0)+':'+String(s%60).padStart(2,'0'),W-44,10,tl<10?'#ff4f4f':'#fff','right')}
+ if(tut){const msg=tut.fin?T().tutDone:tutText(T().tutL[tut.i]);R(30,243,W-60,26,'rgba(29,20,51,.88)');R(30,243,W-60,2,st.acc);wrapTxt(msg+(tut.ok>0?'  ✓':''),W/2,249,W-100,tut.ok>0||tut.fin?'#7bd389':'#fff',6)}
+ if(isComp()){txt(T().run(comp.run+1),W/2,10,st.acc,'center',8);const r=comp.riv.map(x=>x[2]/2).sort((a,b)=>b-a),M=T().medals,js=judge(score,stats.bails);txt(T().judges+' '+js.toFixed(1),W-44,22,'#fff','right',6);const tg=js<=r[2]?M[2]+' '+r[2].toFixed(1):js<=r[1]?M[1]+' '+r[1].toFixed(1):js<=r[0]?M[0]+' '+r[0].toFixed(1):M[0]+' ✓';txt(tg,W-44,32,js>r[2]?'#7bd389':'rgba(255,255,255,.8)','right',5)}
+ else if(gmode==='career'){const bx=W-62,by=24;c.save();c.translate(bx,by);c.rotate(-.35);R(-7,-2,14,4,'#d9a54a');R(-7,-2,14,1,'#f0c878');c.restore();txt(stats.bag+'/3',W-44,21,stats.bag>=3?'#7bd389':'#fff','right',6);
+  const tg=score<HS[si]?'HIGH '+HS[si]:score<PRO[si]?'PRO '+PRO[si]:'PRO ✓';txt(tg,W-44,31,score>=HS[si]?'#7bd389':'rgba(255,255,255,.8)','right',5);
+  for(let k=0;k<3;k++){const br=k<stats.bails;c.save();c.translate(W-96+k*19,43);c.scale(1.4,1.4);
+   if(!br){R(0,0,11,2,'#e76f51');R(-1,-1,1,1,'#e76f51');R(11,-1,1,1,'#e76f51');R(2,2,2,2,'#f4f1de');R(7,2,2,2,'#f4f1de')}
+   else{c.save();c.translate(2,1);c.rotate(-.5);R(-3,-1,5,2,'#7a3b2e');c.restore();c.save();c.translate(9,1);c.rotate(.5);R(-2,-1,5,2,'#7a3b2e');c.restore();R(5,-2,1,1,'#ff6b6b');R(6,1,1,1,'#ff6b6b')}
+   c.restore()}
+  if(stats.bails>=3)txt('✗',W-40,39,'#ff6b6b','left',7);}
+ const cur=[];if(P.trick)cur.push(PRE[P.trick.cnt-1]+FL[P.trick.k].n);if(P.grab)cur.push(GB[P.grab.k].n);if(P.grind)cur.push(GD[P.gt].n);if(P.man)cur.push(MN[P.man.k].n);
+ const sp=P.spinT-P.spin0;if(P.air&&Math.abs(sp)>=180)cur.push((sp>0?'FS ':'BS ')+Math.abs(sp));
+ if(combo.n.length||cur.length){
+  const done=combo.n.filter(n=>!cur.includes(n));
+  txt(done.slice(-3).concat(cur.map(n=>n+'…')).join(' + '),W/2,44,'#fff','center',6);
+  txt(Math.round(combo.p)+' x'+Math.max(1,combo.n.length+(P.man?1:0)),W/2,56,st.acc,'center',8);
+ }
+ pops.forEach((p,i)=>txt(p.t,W/2,(84+i*16-(1.3-p.l)*10)|0,p.col,'center',10));
+ if(intro>0){
+  c.globalAlpha=Math.min(1,intro*2);R(0,74,W,140,'rgba(0,0,0,.6)');
+  txt(T().STAGE+' '+(si+1),W/2,80,st.acc,'center',10);txt(T().stN[si].toUpperCase(),W/2,96,'#fff','center',20);txt(T().stS[si],W/2,122,'#fff','center',7);
+  if(isComp()){txt(T().run(comp.run+1),W/2,142,st.acc,'center',10);txt(T().rule,W/2,160,'#fff','center',6)}
+  else if(gmode==='career'){const pv=prevGoals();goalLines().forEach((g,i)=>txt((pv[i]?'✓ ':'· ')+g,W/2-130,140+i*12,pv[i]?'#7bd389':'#fff','left',6))}c.globalAlpha=1;
+ }
+}
+function draw(dt){
+ c.setTransform(S,0,0,S,0,0);c.imageSmoothingEnabled=false;
+ const st=ST[si];
+ c.save();
+ if(shake>0){c.translate((rnd()-.5)*shake|0,(rnd()-.5)*shake|0);shake=Math.max(0,shake-dt*30)}
+ BG[st.bg](st);
+ for(const o of objs)if(o.k!=='bird')drawObj(o);
+ drawP();
+ for(const o of objs)if(o.k==='bird')drawObj(o);
+ for(const p of parts)R(Math.round(p.x-cam),Math.round(p.y),2,2,p.col);
+ c.restore();
+ if(mode==='play'||mode==='pause'||mode==='end')drawHud();
+}
+function tick(dt){
+ clock+=dt;
+ for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.l-=dt}
+ parts=parts.filter(p=>p.l>0);
+ for(const p of pops)p.l-=dt;pops=pops.filter(p=>p.l>0);
+}
+
+/* ---------- input wiring ---------- */
+const KEYS={Enter:'A',NumpadEnter:'A',Space:'A',KeyC:'X',KeyV:'Y',KeyB:'B',KeyX:'LB',KeyN:'RB'};
+const KEYK={GamepadA:'A',GamepadB:'B',GamepadX:'X',GamepadY:'Y',GamepadLeftShoulder:'LB',GamepadRightShoulder:'RB',Enter:'A'};
+const KC={96:'A',97:'B',99:'X',100:'Y',102:'LB',103:'RB',104:'LB',105:'RB'};
+let UMAP=LS.get('map',null),REV={};
+const CAL=['A','B','X','Y','LB','RB'],CALN={A:'el botón para OLLIE (A)',B:'el botón para GRAB (B). Si tu B te saca del juego, usa otro (R2, L2, Select…) o toca Saltar',X:'el botón para FLIP (X)',Y:'el botón para GRIND (Y)',LB:'el botón para GIRO BACKSIDE (LB)',RB:'el botón para GIRO FRONTSIDE (RB)'};
+let calI=-1;
+function buildRev(){REV={};if(UMAP)for(const a in UMAP)REV[UMAP[a]]=a}
+buildRev();
+const kid=e=>'k'+(e.code||e.key||e.keyCode);
+function calInput(id){
+ if(calI<0)return false;
+ if(Object.values(UMAP).includes(id))return true;
+ UMAP[CAL[calI]]=id;calI++;sfx.tape();
+ if(calI>=CAL.length){calI=-1;LS.set('map',UMAP);buildRev();$('calT').textContent=T().cal.done;$('bSkip').classList.add('hide')}
+ else $('calT').textContent=T().cal.press(T().cal.names[CAL[calI]]);
+ return true;
+}
+function calSkip(){if(calI<0)return;calI++;if(calI>=CAL.length){calI=-1;LS.set('map',UMAP);buildRev();$('calT').textContent=T().cal.done;$('bSkip').classList.add('hide')}else $('calT').textContent=T().cal.press(T().cal.names[CAL[calI]])}
+function uIn(id,down){
+ if(down&&calInput(id))return true;
+ const a=REV[id];if(!a)return false;
+ if(id==='back'){if(mode==='play'){act(a);if(a==='B'&&P.grab)P.grab.min=.45}return true}
+ hold.key[a]=down;if(down&&mode==='play')act(a);
+ return true;
+}
+const keyAct=e=>UMAP?null:(KEYS[e.code]||KEYK[e.key]||KC[e.keyCode]);
+const DIRK={ArrowLeft:'L',KeyA:'L',ArrowRight:'R',KeyD:'R',ArrowUp:'U',KeyW:'U',ArrowDown:'D',KeyS:'D'};
+addEventListener('keydown',e=>{
+ initAudio();
+ if(mode==='end'){e.preventDefault();if(!e.repeat)endCont();return}
+ if(!e.repeat&&(calI>=0||REV[kid(e)])){e.preventDefault();uIn(kid(e),true);return}
+ if(REV[kid(e)]){e.preventDefault();return}
+ if(e.code==='Escape'||e.code==='KeyP'){if(mode==='play')pause();else if(mode==='pause')resume();return}
+ if(mode!=='play'){const nd={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R'}[e.code];if(nd&&$('padt').classList.contains('hide')){e.preventDefault();navMove(nd)}return}
+ lastIn='kb';
+ const d=DIRK[e.code];if(d){hold.key[d]=true;e.preventDefault();return}
+ const a=keyAct(e);if(!a)return;e.preventDefault();
+ if(!e.repeat){hold.key[a]=true;act(a)}
+});
+addEventListener('keyup',e=>{if(REV[kid(e)]){uIn(kid(e),false);return}const a=keyAct(e)||DIRK[e.code];if(a)hold.key[a]=false});
+document.querySelectorAll('#tc button').forEach(b=>{
+ const a=b.dataset.a;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();try{b.setPointerCapture(e.pointerId)}catch(_){}hold.touch[a]=true;b.classList.add('on');act(a)});
+ const up=()=>{hold.touch[a]=false;b.classList.remove('on')};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
+});
+{
+ const j=$('joy'),kn=$('knob');let id=null;
+ const mv=e=>{const r=j.getBoundingClientRect(),Rr=r.width/2;let x=(e.clientX-r.left-Rr)/(Rr*.7),y=(e.clientY-r.top-Rr)/(Rr*.7);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}tStick.x=x;tStick.y=y;kn.style.transform='translate('+(x*Rr*.6)+'px,'+(y*Rr*.6)+'px)'};
+ j.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();id=e.pointerId;try{j.setPointerCapture(id)}catch(_){}mv(e)});
+ j.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+ const end=e=>{if(e.pointerId!==id)return;id=null;tStick.x=tStick.y=0;kn.style.transform=''};
+ j.addEventListener('pointerup',end);j.addEventListener('pointercancel',end);j.addEventListener('lostpointercapture',end);
+}
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointerdown',e=>{initAudio();if(mode==='end')endCont();if(e.pointerType==='touch'){lastIn='touch';if(!touchMode){touchMode=true;showTc()}}});
+const coarse=matchMedia('(pointer:coarse)').matches;let touchMode=coarse,padOn=false,prevB=[];
+function tcVisible(){if(mode!=='play')return false;if(inputMode==='touch')return true;if(inputMode!=='auto')return false;return touchMode&&!padOn}
+function showTc(){const v=tcVisible();$('tc').classList.toggle('hide',!v);const bt=$('bT');if(bt){bt.classList.toggle('hide',!(mode==='play'&&(touchMode||coarse)));bt.classList.toggle('off',!v)}}
+const PADMAP={0:'A',2:'X',3:'Y',1:'B',4:'LB',5:'RB',6:'B',7:'B'};
+const diag={api:'getGamepads' in navigator,allowed:true,ev:'-',btn:'-',key:'-',id:''};
+try{if(document.featurePolicy&&document.featurePolicy.allowsFeature)diag.allowed=document.featurePolicy.allowsFeature('gamepad')}catch(e){}
+addEventListener('gamepadconnected',e=>{diag.ev='OK: '+e.gamepad.id.slice(0,30)});
+addEventListener('gamepaddisconnected',()=>{diag.ev='X'});
+addEventListener('keydown',e=>{diag.key=(e.code||'-')+' / '+(e.key||'-')+' / '+e.keyCode;if(!$('padt').classList.contains('hide'))e.preventDefault()},true);
+function drawDiag(){
+ if($('padt').classList.contains('hide'))return;
+ const p_=T().pd,rows=[[p_.rows[0],diag.api?p_.yes:p_.no],[p_.rows[1],diag.allowed?p_.yes:p_.no],[p_.rows[2],diag.ev],[p_.rows[3],diag.id||p_.none],[p_.rows[4],diag.btn],[p_.rows[5],diag.key]];
+ const s=rows.map(r=>r.join(':')).join('|');if(s===drawDiag.l)return;drawDiag.l=s;
+ $('pdS').innerHTML=rows.map(()=>'<span></span><b></b>').join('');const ch=$('pdS').children;rows.forEach((r,i)=>{ch[i*2].textContent=r[0];ch[i*2+1].textContent=r[1]});
+ $('pdTip').textContent=p_.tips[!diag.api||!diag.allowed?0:diag.id?1:diag.key!=='-'?2:3];
+}
+function padStTxt(gp){if(gp)return T().padP+gp.id.slice(0,38);if(!diag.api||!diag.allowed)return T().pd.tips[0];return T().noPad+' · '+T().pressHint}
+function pollPad(){
+ let gp=null;try{for(const g of navigator.getGamepads?navigator.getGamepads():[])if(g&&g.connected){gp=g;break}}catch(e){}
+ if(!!gp!==padOn){padOn=!!gp;$('padSt').textContent=padStTxt(gp);if(gp)touchMode=false;showTc()}
+ diag.id=gp?gp.id.slice(0,34)+' ('+gp.mapping+')':'';drawDiag();
+ if(!gp){pStick.x=pStick.y=0;return}
+ const b=gp.buttons.map(x=>x.pressed||x.value>.5),ed=i=>b[i]&&!prevB[i];
+ b.forEach((v,i)=>{if(v&&!prevB[i])diag.btn='botón '+i});
+ const dz=v=>Math.abs(v)<.28?0:v;
+ pStick.x=Math.max(-1,Math.min(1,dz(gp.axes[0]||0)+(b[15]?1:0)-(b[14]?1:0)));
+ pStick.y=Math.max(-1,Math.min(1,dz(gp.axes[1]||0)+(b[13]?1:0)-(b[12]?1:0)));
+ if(gp.mapping!=='standard'){const ax=gp.axes;let hx=0,hy=0;
+  if(ax.length>9&&ax[9]>=-1.01&&ax[9]<=1.01){const k=Math.round((ax[9]+1)*3.5),D8=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];if(D8[k]){hx=D8[k][0];hy=D8[k][1]}}
+  else if(ax.length>=8){hx=Math.round(ax[6]||0);hy=Math.round(ax[7]||0)}
+  pStick.x=Math.max(-1,Math.min(1,pStick.x+hx));pStick.y=Math.max(-1,Math.min(1,pStick.y+hy))}
+ if(b.some((v,i)=>v&&!prevB[i])||Math.abs(pStick.x)>.5||Math.abs(pStick.y)>.5)lastIn='pad';
+ if(calI>=0){b.forEach((v,i)=>{if(v&&!prevB[i])calInput('p'+i)});prevB=b;return}
+ const pi=a=>UMAP&&UMAP[a]&&UMAP[a][0]==='p'?+UMAP[a].slice(1):null;
+ const iA=UMAP&&pi('A')!=null?pi('A'):0;
+ hold.pad.A=iA!=null&&b[iA];hold.pad.B=UMAP?(pi('B')!=null&&b[pi('B')]):(b[1]||b[6]||b[7]);hold.pad.Y=UMAP?(pi('Y')!=null&&b[pi('Y')]):b[3];
+ if(mode==='end'){if(b.some((v,i)=>v&&!prevB[i]))endCont();prevB=b;lastPoll=performance.now();return}
+ if(mode==='play'){
+  if(UMAP){b.forEach((v,i)=>{if(v&&!prevB[i]&&REV['p'+i])act(REV['p'+i])})}
+  else for(const i in PADMAP)if(ed(+i))act(PADMAP[i]);
+  if(ed(9))pause();
+ }
+ else{
+  const ov=[...document.querySelectorAll('.ov')].find(o=>!o.classList.contains('hide'));
+  if(ov){
+   const bs=[...ov.querySelectorAll('button:not(:disabled)')];
+   const now=performance.now(),fdt=Math.min(.1,(now-lastPoll)/1000);
+   const sx=pStick.x,sy=pStick.y,nd=sy<-.5?'U':sy>.5?'D':sx<-.5?'L':sx>.5?'R':null;
+   if(nd){if(nd!==navDir){navDir=nd;navT=.38;navMove(nd)}else{navT-=fdt;if(navT<=0){navT=.17;navMove(nd)}}}else navDir=null;
+   if(iA!=null&&ed(iA)){initAudio();(bs.includes(document.activeElement)?document.activeElement:ov.querySelector('.pri')).click()}
+   if(ed(9)&&mode==='pause')resume();
+  }
+ }
+ prevB=b;lastPoll=performance.now();
+}
+function navMove(d){
+ const ov=[...document.querySelectorAll('.ov')].find(o=>!o.classList.contains('hide'));if(!ov)return;
+ const bs=[...ov.querySelectorAll('button:not(:disabled)')].filter(b=>!b.classList.contains('hide')&&b.offsetParent);if(!bs.length)return;
+ const cur=document.activeElement;if(!bs.includes(cur)){(ov.querySelector('.pri')||bs[0]).focus();return}
+ const r0=cur.getBoundingClientRect(),cx=r0.left+r0.width/2,cy=r0.top+r0.height/2;let best=null,bd=1e9;
+ for(const b of bs){if(b===cur)continue;const r=b.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
+  const ok=d==='L'?dx<-4:d==='R'?dx>4:d==='U'?dy<-4:dy>4;if(!ok)continue;
+  const hz=d==='L'||d==='R',sc=(hz?Math.abs(dx):Math.abs(dy))+(hz?Math.abs(dy):Math.abs(dx))*2.5;if(sc<bd){bd=sc;best=b}}
+ if(!best&&(d==='U'||d==='D'))best=d==='D'?bs[0]:bs[bs.length-1];
+ if(best){best.focus();try{best.scrollIntoView({block:'nearest'})}catch(e){}}
+}
+
+/* ---------- flow ---------- */
+const ovs=['menu','opt','cheat','sel','help','pause','res','padt'];
+function show(id){ovs.forEach(o=>$(o).classList.toggle('hide',o!==id));$('bP').classList.toggle('hide',mode!=='play');showTc();if(!id||id==='padt'){try{document.activeElement&&document.activeElement.blur()}catch(e){}}if(id&&id!=='padt'){const p=$(id).querySelector('.pri');if(p)setTimeout(()=>p.focus({preventScroll:true}),30)}}
+function startStage(i,keep,gm){
+ lastSec=99;endT=0;
+ if(gm)gmode=gm;
+ tut=gmode==='tut'?{i:0,ok:0,fin:0}:null;
+ if(ST[i].comp&&gmode==='career'&&!keep)comp={run:0,scores:[],riv:RIV.map(r=>[r[0],r[1],Math.round(Math.min(199.8,r[2]+(Math.random()-.5)*8)*10)/10])};
+ curDur=gmode==='career'?(ST[i].comp?30:120):Infinity;
+ si=i;tl=curDur;cam=0;objs=[];nx=W+220;parts=[];pops=[];score=0;li=0;train=-9999;trainT=4;stats={best:0,bn:'',bails:0,tapes:0,lets:'',bag:0,gd:[],hs:0,pro:0};bi=0;resetP();smul=1;intro=gmode!=='career'?1.6:ST[i].comp?2.4:3.6;
+ mode='play';show(null);musicOn=true;try{if(location.hash!=='#juego')location.hash='juego'}catch(e){}if(ac)nextT=ac.currentTime+.05;stepI=0;
+}
+function finishEnd(){if(mode!=='end')return;mode='play';endStage()}
+function endCont(){if(mode==='end'&&endT>1.2)finishEnd()}
+function goalLinesFor(j){return T().g.map((g,i)=>i===3?g+' '+HS[j]:i===4?g+' '+PRO[j]:g)}
+function goalLines(){return goalLinesFor(si)}
+const prevGoals=()=>(LS.get('goals',{})[si]||[]);
+function fillGoals(el,final){const g0=goalsNow(),pv=prevGoals(),g=g0.map((v,i)=>v||!!pv[i]),L=goalLines();el.innerHTML=L.map(()=>'<span></span><b></b>').join('');const ch=el.children;
+ L.forEach((l,i)=>{const ok=i===2?(final&&g[2]):g[i];ch[i*2].textContent=l+(i===0?' ('+stats.bag+'/3)':i===1?' ('+stats.lets.length+'/5)':'');ch[i*2+1].textContent=ok?'✓':(i===2&&!final&&g[2]?'…':'✗');ch[i*2+1].className=ok?'ok':(i===2&&!final&&g[2]?'':'no')})}
+function pause(){if(mode!=='play')return;mode='pause';musicOn=false;if(grindG)grindG.gain.value=0;
+ if(isComp()){$('pGT').textContent=T().rule;const L=[0,1,2].map(i=>[T().runN(i+1),comp.scores[i]!=null?comp.scores[i].js.toFixed(1):i===comp.run?'…':'-']);$('pG').innerHTML=L.map(()=>'<span></span><b></b>').join('');const ch=$('pG').children;L.forEach((r,i)=>{ch[i*2].textContent=r[0];ch[i*2+1].textContent=r[1];ch[i*2+1].className=''})}
+ else if(gmode==='career'){$('pGT').textContent=T().goalsT;fillGoals($('pG'),false)}else{$('pGT').textContent=gmode==='tut'?T().tutT:T().freeT;$('pG').innerHTML=''}show('pause')}
+function resume(){mode='play';musicOn=true;for(const k in hold.key)hold.key[k]=false;show(null)}
+function starsTotal(){const GS=LS.get('goals',{});let n=0;for(let i=0;i<5;i++)n+=(GS[i]||[]).filter(Boolean).length;return n}
+function unlocked(i){return starsTotal()>=REQ[i]}
+function rows2(el,rows,cls){el.innerHTML=rows.map(()=>'<span></span><b></b>').join('');const sp=el.children;rows.forEach((r,i)=>{sp[i*2].textContent=r[0];sp[i*2+1].textContent=r[1];if(cls&&cls[i])sp[i*2+1].className=cls[i]})}
+function endStage(){
+ if(P.bail<=0)bank();mode='res';musicOn=false;
+ const t_=T();$('rMed').classList.add('hide');
+ if(isComp()){
+  const js=judge(score,stats.bails);comp.scores.push({pts:score,js});
+  $('rGT').textContent='';$('rG').innerHTML='';
+  const runRows=(drop)=>comp.scores.map((s,i)=>[t_.runN(i+1)+(i===drop?' ('+t_.dropped+')':''),s.js.toFixed(1)+'  ·  '+s.pts]);
+  if(comp.scores.length<3){
+   $('rT').textContent=t_.runN(comp.scores.length)+': '+js.toFixed(1);
+   rows2($('rS'),runRows(-1).concat([[t_.r[1],stats.best],[t_.r[3],stats.bails]]));
+   comp.run=comp.scores.length;
+   $('bNext').textContent=t_.nextRun(comp.run+1);show('res');return;
+  }
+  let lo=0;comp.scores.forEach((s,i)=>{if(s.js<comp.scores[lo].js)lo=i});
+  const fin=Math.round(comp.scores.reduce((a,s,i)=>i===lo?a:a+s.js,0)*10)/10;
+  const tab=comp.riv.map(r=>[r[0]+' ('+r[1]+')',r[2],0]).concat([[t_.you,fin,1]]).sort((a,b)=>b[1]-a[1]);
+  const place=tab.findIndex(r=>r[2])+1,medal=place<=3?3-place+1:0;
+  const prevM=LS.get('medal',0);if(medal>prevM)LS.set('medal',medal);
+  $('rT').textContent=place<=3?t_.medals[place-1]+'!':t_.noMedal+' · '+place+'º';
+  if(place<=3){const m=$('rMed');m.style.background=['#ffd23f','#cfd8e3','#cd8a4a'][place-1];m.classList.remove('hide')}
+  rows2($('rS'),runRows(lo).concat([[t_.final,fin.toFixed(1)+' / 199.8']]),comp.scores.map((s,i)=>i===lo?'no':'ok').concat(['']));
+  $('rGT').textContent=t_.standings;
+  rows2($('rG'),tab.map((r,i)=>[(i+1)+'. '+r[0],r[1].toFixed(1)]),tab.map(r=>r[2]?'ok':''));
+  comp=null;$('bNext').textContent=t_.toSel;show('res');return;
+ }
+ total+=score;
+ const g=goalsNow();g.forEach((v,i)=>{if(v)saveGoal(i)});
+ const rec=LS.get('best',0);if(si===4&&total>rec)LS.set('best',total);
+ $('rT').textContent=t_.cleared(t_.stN[si]);
+ rows2($('rS'),[[t_.r[0],score],[t_.r[1],stats.best+(stats.bn?' · '+stats.bn:'')],[t_.r[2],stats.tapes],[t_.r[3],stats.bails],[t_.r[4],total],[t_.starsT,'★ '+starsTotal()+'/25']]);
+ $('rGT').textContent=t_.goalsT+' '+g.filter(Boolean).length+'/5';fillGoals($('rG'),true);
+ const nx_=si+1;$('bNext').textContent=nx_<ST.length&&unlocked(nx_)?t_.next(nx_+1,t_.stN[nx_]):t_.toSel;
+ show('res');
+}
+function menu(){mode='menu';tut=null;gmode='career';musicOn=false;comp=null;objs=[];resetP();renderStages();show('menu')}
+function renderStages(){
+ const GS=LS.get('goals',{}),st_=starsTotal(),md=LS.get('medal',0),t_=T(),fr=selMode==='free';
+ $('sT').textContent=fr?t_.free:t_.career;$('sStars').textContent=fr?t_.freeInfo:'★ '+st_+'/25';
+ $('stages').innerHTML=ST.map((s,i)=>{const ok=unlocked(i);let info;
+  if(fr)info=ok?'∞':t_.need(REQ[i]);
+  else{if(s.comp)info=md?t_.medals[3-md]:t_.rule.split('·')[0];else info=(GS[i]||[]).filter(Boolean).length+'/5 ★';if(!ok)info=t_.need(REQ[i])}
+  return '<button data-s="'+i+'"'+(ok?'':' disabled')+'>'+t_.stN[i]+'<small>'+info+'</small></button>'}).join('');
+ const r=LS.get('best',0);$('rec').textContent=r?t_.rec+r:'';
+ showSelGoals(0);
+}
+function showSelGoals(i){const el=$('sG');if(selMode!=='career'){el.innerHTML='';return}const t_=T(),a=LS.get('goals',{})[i]||[];
+ if(ST[i].comp){const md=LS.get('medal',0);rows2(el,[[t_.stN[i]+' · '+t_.rule,''],[t_.medals.join(' / '),md?t_.medals[3-md]:'-']]);return}
+ const L=goalLinesFor(i);rows2(el,[[t_.stN[i]+' · '+t_.goalsT,a.filter(Boolean).length+'/5']].concat(L.map((l,k)=>[l,a[k]?'✓':'✗'])),[''].concat(L.map((l,k)=>a[k]?'ok':'no')))}
+$('stages').addEventListener('focusin',e=>{const b=e.target.closest('button');if(b)showSelGoals(+b.dataset.s)});
+$('stages').addEventListener('mouseover',e=>{const b=e.target.closest('button');if(b)showSelGoals(+b.dataset.s)});
+$('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){initAudio();total=0;startStage(+b.dataset.s,0,selMode)}});
+$('bPlay').onclick=()=>{initAudio();selMode='career';renderStages();show('sel')};
+$('bFree').onclick=()=>{initAudio();selMode='free';renderStages();show('sel')};
+$('bTut').onclick=()=>{initAudio();total=0;startStage(0,0,'tut')};
+$('bOpt').onclick=()=>show('opt');
+function renderCheats(){const t_=T(),L=$('chList');L.textContent='';
+ CHEATS.forEach(([id,code,act])=>{const b=document.createElement('button');if(!act&&CH[id])b.className='on';b.dataset.c=id;
+  b.textContent=code+(act?' ▶':CH[id]?' ✓':'');b.title=t_.cd[id];L.appendChild(b)})}
+$('bCheat').onclick=()=>{$('chMsg').textContent='';renderCheats();show('cheat')};
+$('bChBack').onclick=()=>show('opt');
+$('chList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.c;
+ if(id==='getall'){const GS={};for(let i=0;i<5;i++)GS[i]=[true,true,true,true,true];LS.set('goals',GS);LS.set('medal',3);$('chMsg').textContent=T().got;sfx.special();renderStages()}
+ else{CH[id]=!CH[id];if(CH[id])CHX.forEach(p=>{if(p.includes(id))p.forEach(o=>{if(o!==id)CH[o]=false})});LS.set('cheats',CH);sfx.tape();const f=document.activeElement&&document.activeElement.dataset.c;renderCheats();const nb=$('chList').querySelector('[data-c="'+id+'"]');if(nb)nb.focus()}});$('bOptBack').onclick=()=>show('menu');
+$('bInp').onclick=()=>{const M=['auto','touch','pad','kb'];inputMode=M[(M.indexOf(inputMode)+1)%M.length];LS.set('inp',inputMode);$('bInp').textContent=T().inp+T().inpM[inputMode];if(inputMode==='kb')lastIn='kb';if(inputMode==='touch')lastIn='touch'};
+$('bT').onclick=()=>{inputMode=tcVisible()?'pad':'touch';LS.set('inp',inputMode);showTc();$('bInp').textContent=T().inp+T().inpM[inputMode]};
+$('bSelBack').onclick=()=>show('menu');
+$('bNext').onclick=()=>{if(comp){startStage(si,1);return}const n=si+1;if(!isComp()&&n<ST.length&&unlocked(n))startStage(n,0,'career');else{mode='menu';renderStages();show('sel')}};
+$('bMenu2').onclick=menu;$('bQuit').onclick=menu;$('bRes').onclick=resume;$('bRst').onclick=()=>{initAudio();comp=null;startStage(si,0,gmode)};$('bP').onclick=pause;
+$('bHelp').onclick=()=>show('help');$('bPad').onclick=()=>{initAudio();try{if(location.hash!=='#juego')location.hash='juego'}catch(e){}drawDiag.l='';show('padt');drawDiag()};$('bPadBack').onclick=()=>{calI=-1;$('bSkip').classList.add('hide');$('calT').textContent='';show('menu')};
+$('bCal').onclick=()=>{initAudio();try{if(location.hash!=='#juego')location.hash='juego'}catch(e){}UMAP={};calI=0;buildRev();try{document.activeElement.blur()}catch(e){}$('calT').textContent=T().cal.press(T().cal.names.A);$('bSkip').classList.remove('hide')};
+$('bSkip').onclick=()=>{calSkip();try{document.activeElement.blur()}catch(e){}};
+addEventListener('beforeunload',e=>{if(mode==='play'||mode==='pause'||calI>=0){e.preventDefault();e.returnValue=''}});
+$('bCalR').onclick=()=>{UMAP=null;calI=-1;LS.set('map',null);buildRev();$('calT').textContent=T().cal.cleared};$('bBack').onclick=()=>show('menu');
+$('bSnd').onclick=$('bSnd2').onclick=()=>{initAudio();setMute(!muted)};
+$('bFs').onclick=()=>{const d=document.documentElement;try{const p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
+addEventListener('hashchange',()=>{
+ const pt=!$('padt').classList.contains('hide');
+ if((mode==='play'||pt)&&location.hash!=='#juego'){try{location.hash='juego'}catch(e){}diag.key=T().pd.backSys;
+  if(!uIn('back',true)&&mode==='play'&&!UMAP)act('B')}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+function applyLang(){
+ const t_=T(),S=(id,v)=>{$(id).textContent=v};document.documentElement.lang=LG;
+ S('mSub',t_.sub);S('bPlay',t_.career);S('bFree',t_.free);S('bTut',t_.tutB);S('bOpt',t_.opt);S('oT',t_.opt);S('bCheat',t_.cheatsT);S('chT',t_.cheatsT);S('chI',t_.cheatsI);S('bChBack',t_.back);S('bOptBack',t_.back);$('bInp').textContent=t_.inp+t_.inpM[inputMode];S('sT',t_.selT);S('bSelBack',t_.back);S('bHelp',t_.controls);S('bFs',t_.fs);S('bPad',t_.testPad);S('bLang',t_.lang);
+ S('padSt',padStTxt(null));if(padOn)padOn=false;
+ const hp=t_.help;S('hT',hp.t);S('hStick',hp.stick);S('hN0',hp.notes[0]);S('hN1',hp.notes[1]);S('hKb',hp.kb);S('bBack',t_.back);
+ const tb=$('hTab');tb.textContent='';const tr0=tb.insertRow();hp.th.forEach(x=>{const th=document.createElement('th');th.textContent=x;tr0.appendChild(th)});
+ hp.rows.forEach(r=>{const tr=tb.insertRow();r.forEach((x,i)=>{const td=tr.insertCell();td.textContent=x;if(r.length===2&&i===1)td.colSpan=3})});
+ S('pdT',t_.pd.t);S('pdI',t_.pd.i);S('bSkip',t_.cal.skip);S('bCal',t_.cal.set);S('bCalR',t_.cal.reset);S('bPadBack',t_.back);
+ S('paT',t_.pauseT);S('pGT',t_.goalsT);S('bRes',t_.resume);S('bRst',t_.restart);S('bQuit',t_.quit);S('bMenu2',t_.menu);
+ setMute(muted);renderStages();drawDiag.l='';
+}
+$('bLang').onclick=()=>{LG=LANGS[(LANGS.indexOf(LG)+1)%LANGS.length];LS.set('lang',LG);applyLang()};
+applyLang();show('menu');
+
+let last=performance.now(),menuT=0;
+function loop(t){
+ const dt=Math.min(.033,(t-last)/1000);last=t;
+ pollPad();
+ const gdt=dt*(CH.slow&&mode==='play'?.45:1);
+ if(mode==='play'||mode==='end')update(gdt);
+ else if(mode==='menu'){cam+=60*dt;spd=60;P.y=GY;P.air=false;menuT+=dt;if(menuT>6){menuT=0;si=(si+1)%ST.length}}
+ tick(gdt);
+ {const f=CH.disco?'hue-rotate('+((clock*140)%360|0)+'deg) saturate(1.5)':'';if(cv.style.filter!==f)cv.style.filter=f}
+ if(ac&&grindG)grindG.gain.setTargetAtTime(mode==='play'&&P.grind?.08:0,ac.currentTime,.03);
+ music();
+ draw(dt);
+ requestAnimationFrame(loop);
+}
+if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').catch(()=>{});
+requestAnimationFrame(loop);
+}
+</script>
+
+
+
+<script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+</body>
+</html>
